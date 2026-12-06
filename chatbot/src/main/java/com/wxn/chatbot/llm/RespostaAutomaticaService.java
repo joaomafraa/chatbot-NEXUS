@@ -36,7 +36,7 @@ public class RespostaAutomaticaService {
         this.fontes = fontes;
     }
 
-    private record Entrada(List<ProvedorLlm.TrechoConversa> historico, String pergunta) { }
+    private record Entrada(List<ProvedorLlm.TrechoConversa> historico, List<String> termos) { }
 
     /** IDs devem vir de um contexto de canal validado; este método não autentica clientes. */
     public String responder(Long conversaId, Long empresaId, Long mensagemId) {
@@ -49,14 +49,15 @@ public class RespostaAutomaticaService {
             Conversa conversa = conversas.findByIdAndEmpresaId(conversaId, empresaId)
                     .orElseThrow(() -> new IllegalArgumentException("Conversa não encontrada nesta empresa."));
             validarAutomatica(conversa);
-            return new Entrada(trechos(conversa), ultimaPergunta(conversa));
+            return new Entrada(trechos(conversa),
+                    BuscaConhecimentoService.termosDaPergunta(ultimaPergunta(conversa), conversa.getEmpresa().getNome()));
         });
 
-        ResultadoBusca resultado = busca.buscar(empresaId, entrada.pergunta());
+        ResultadoBusca resultado = busca.buscarPorTermos(empresaId, entrada.termos());
         ContextoConhecimentoSeguro contexto = seguranca.preparar(empresaId, resultado.fontes(), disponibilidade);
         PoliticaInsuficiencia.Decisao decisao = politica.avaliar(
                 resultado.situacao() == ResultadoBusca.Situacao.PERGUNTA_SEM_TERMOS,
-                avaliarEvidencia(entrada.pergunta(), contexto), contexto);
+                avaliarEvidenciaDosTermos(entrada.termos(), contexto), contexto);
 
         if (decisao.acao() != PoliticaInsuficiencia.Acao.RESPONDER) {
             return salvar(conversaId, empresaId, mensagemId, entrada.historico(), null, decisao.mensagem(), List.of(), List.of());
@@ -106,8 +107,11 @@ public class RespostaAutomaticaService {
 
     // A pergunta e suficientemente coberta quando a maior parte dos seus termos aparece nos trechos validados.
     static PoliticaInsuficiencia.Evidencia avaliarEvidencia(String pergunta, ContextoConhecimentoSeguro contexto) {
+        return avaliarEvidenciaDosTermos(BuscaConhecimentoService.termosDaPergunta(pergunta, null), contexto);
+    }
+
+    private static PoliticaInsuficiencia.Evidencia avaliarEvidenciaDosTermos(List<String> termos, ContextoConhecimentoSeguro contexto) {
         if (contexto.fontes().isEmpty()) return PoliticaInsuficiencia.Evidencia.AUSENTE;
-        List<String> termos = List.copyOf(new LinkedHashSet<>(BuscaConhecimentoService.termos(pergunta)));
         if (termos.isEmpty()) return PoliticaInsuficiencia.Evidencia.INSUFICIENTE;
         List<String> termosDasFontes = contexto.fontes().stream()
                 .flatMap(fonte -> BuscaConhecimentoService.termos(fonte.documentoTitulo() + " "

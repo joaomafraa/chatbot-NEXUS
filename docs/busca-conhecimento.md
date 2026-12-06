@@ -16,6 +16,7 @@ Objetivo: receber uma pergunta e uma empresa já validada, e devolver os trechos
    - Repetir uma palavra ajuda, mas cada repetição ajuda menos.
    - Trechos longos não são favorecidos.
    - Acentos, maiúsculas, palavras comuns ("qual", "o", "de"...) e plurais simples são ignorados. Uma palavra também casa com outra que tenha o mesmo início longo, como "trocar" e "troca".
+   - A busca reconhece sinônimos comuns, como "expediente" e "horário", e trocas simples entre duas letras vizinhas. Na geração de respostas, referências ao próprio ambiente, como "na WXN", são interpretadas usando a empresa da conversa.
    - O título do documento e a seção contam como parte do trecho.
 4. Só aceita trechos que tenham pelo menos 40% dos termos da pergunta e que fiquem acima de 30% da pontuação do melhor trecho.
 5. Devolve no máximo **5 trechos** e **4.000 caracteres** no total, do mais relevante para o menos relevante.
@@ -73,7 +74,7 @@ $env:TELEGRAM_POLLING_ENABLED = 'false'
 
 ## Limites conhecidos
 
-- **Busca por palavras, não por significado.** Sinônimos sem palavra em comum não se encontram, como "valor" e "preço", ou "frete" e "entrega". Uma busca semântica exigiria embeddings, e o grupo decidiu não adicionar serviço pago ou novo provedor.
+- A busca compara palavras e expressões conhecidas. Termos específicos que ficam fora desse vocabulário podem exigir que a pergunta seja reformulada.
 - **Português simplificado.** A redução de plural cobre os casos comuns (`prazos`, `informações`, `valores`), mas não conjugações completas de verbos.
 - **Desempenho.** Cada busca relê e divide todos os documentos ativos da empresa. Para a escala do projeto (poucos documentos de até 200.000 caracteres), isso é rápido. Com muitos documentos grandes, valeria criar um índice persistido.
 - **Mudança futura na divisão.** Se a regra do `DivisorTrechos` mudar, os IDs dos trechos mudam. As respostas antigas não são afetadas, porque o registro de fontes do Pedro guarda cópias. Só uma geração em andamento no momento do deploy seria descartada.

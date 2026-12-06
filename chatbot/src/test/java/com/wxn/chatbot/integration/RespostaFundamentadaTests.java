@@ -109,6 +109,24 @@ class RespostaFundamentadaTests {
     }
 
     @Test
+    void consultaSobreEmpresaNaWxnEncontraDocumentoSemASigla() {
+        tx.executeWithoutResult(s -> {
+            Empresa empresa = em.find(Empresa.class, id);
+            empresa.alterarNome("WXN - Demonstração");
+            em.persist(new DocumentoConhecimento(empresa, "Informações fictícias",
+                    "# Perfil institucional\nA Nova Rede Soluções é uma empresa de suporte técnico e configuração de redes."));
+        });
+        perguntar("qual é a empresa que existe na wxn?");
+        when(provedor.responder(anyList(), anyList())).thenReturn("É a Nova Rede Soluções. [F1]");
+
+        String resposta = respostas.responder(id, id, 2L);
+
+        assertTrue(resposta.contains("Nova Rede Soluções"));
+        assertEquals("Informações fictícias", fontesEnviadas().getFirst().documentoTitulo());
+        assertEquals(1, fontes.citadas(id, id, 2L).size());
+    }
+
+    @Test
     void perguntaSemFonteInformaLimitacaoSemChamarAIa() {
         perguntar("Vocês aceitam bitcoin?");
 

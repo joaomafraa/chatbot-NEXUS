@@ -6,8 +6,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
@@ -36,7 +38,12 @@ public class BuscaConhecimentoService {
             "entao", "sobre", "ate", "mais", "muito", "muita", "ser", "sao", "e", "foi", "era", "esta", "estao",
             "tem", "ter", "ha", "pode", "posso", "podem", "poderia", "gostaria", "queria", "quero", "saber",
             "preciso", "favor", "oi", "ola", "bom", "boa", "obrigado", "obrigada", "tudo", "bem", "nao", "sim",
-            "algum", "alguma", "qualquer", "fazer", "faz", "sei", "tipo", "coisa"));
+            "algum", "alguma", "qualquer", "fazer", "faz", "sei", "tipo", "coisa", "existe", "existem"));
+
+    private static final Map<String, String> SINONIMOS = Map.ofEntries(
+            Map.entry("companhia", "empresa"), Map.entry("organizacao", "empresa"),
+            Map.entry("expediente", "horario"), Map.entry("endereco", "localizacao"),
+            Map.entry("fone", "telefone"), Map.entry("pagar", "pagamento"));
 
     private final DocumentosConhecimentoService documentos;
 
@@ -45,10 +52,11 @@ public class BuscaConhecimentoService {
     }
 
     public ResultadoBusca buscar(Long empresaId, String pergunta) {
+        return buscarPorTermos(empresaId, termosDaPergunta(pergunta, null));
+    }
+
+    ResultadoBusca buscarPorTermos(Long empresaId, List<String> termos) {
         if (empresaId == null || empresaId <= 0) throw new IllegalArgumentException("O id da empresa deve ser positivo.");
-        String texto = pergunta == null ? "" : pergunta.strip();
-        if (texto.length() > TAMANHO_MAXIMO_PERGUNTA) texto = texto.substring(0, TAMANHO_MAXIMO_PERGUNTA);
-        List<String> termos = List.copyOf(new LinkedHashSet<>(termos(texto)));
         if (termos.isEmpty()) return ResultadoBusca.vazio(ResultadoBusca.Situacao.PERGUNTA_SEM_TERMOS);
 
         List<Documento> ativos = documentos.ativosDaEmpresa(empresaId);
@@ -115,21 +123,54 @@ public class BuscaConhecimentoService {
         }
     }
 
+    static List<String> termosDaPergunta(String pergunta, String nomeEmpresa) {
+        if (pergunta == null || pergunta.isBlank()) return List.of();
+        String texto = normalizar(pergunta.substring(0, Math.min(pergunta.length(), TAMANHO_MAXIMO_PERGUNTA))).strip();
+        boolean mencionaEmpresa = false;
+        if (nomeEmpresa != null && !nomeEmpresa.isBlank()) {
+            String nome = normalizar(nomeEmpresa.strip());
+            String nomeCurto = nome.split("\\s+[-–—]\\s+", 2)[0];
+            String referencia = "\\b(?:da|do|na|no|sobre a|sobre o)\\s+(?:"
+                    + Pattern.quote(nome) + "|" + Pattern.quote(nomeCurto) + ")(?![\\p{L}\\p{N}])";
+            var mencao = Pattern.compile(referencia).matcher(texto);
+            if (mencao.find()) {
+                mencionaEmpresa = true;
+                if (texto.strip().startsWith("sobre ") && mencao.start() == 0
+                        && texto.substring(mencao.end()).matches("[.?!\\s]*")) return List.of("empresa");
+                texto = mencao.replaceAll(" ");
+            }
+        }
+        texto = texto.replaceAll("\\b(?:ate que horas|a que horas|que horas)\\b", "horario")
+                .replaceAll("\\bquanto tempo(?: (?:demora|leva))?\\b", "prazo")
+                .replaceAll("\\bquem sao (?:voces|vcs)\\b", "empresa");
+        List<String> resultado = List.copyOf(new LinkedHashSet<>(termos(texto)));
+        if (resultado.equals(List.of("nome", "empresa")) || mencionaEmpresa && resultado.equals(List.of("nome"))) {
+            return List.of("empresa");
+        }
+        return resultado;
+    }
+
+    private static String normalizar(String texto) {
+        return Normalizer.normalize(texto.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+    }
+
     /** Termos pesquisaveis: minusculos, sem acento, sem palavras comuns e reduzidos ao radical simples. */
     static List<String> termos(String texto) {
         List<String> termos = new ArrayList<>();
         if (texto == null || texto.isBlank()) return termos;
-        String normalizado = Normalizer.normalize(texto.toLowerCase(java.util.Locale.ROOT), Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
+        String normalizado = normalizar(texto);
         for (String palavra : normalizado.split("[^\\p{L}\\p{N}]+")) {
             if (palavra.isEmpty() || PALAVRAS_COMUNS.contains(palavra)) continue;
             if (palavra.length() < 2 && !palavra.chars().allMatch(Character::isDigit)) continue;
-            termos.add(radical(palavra));
+            String reduzida = radical(palavra);
+            termos.add(SINONIMOS.getOrDefault(reduzida, reduzida));
         }
         // Em "horário de funcionamento", funcionamento qualifica horário e não
         // deve exigir um segundo termo literal em documentos que dizem apenas
         // "horário de atendimento". Outros qualificadores seguem obrigatórios.
-        if (termos.contains("horario")) termos.removeIf("funcionamento"::equals);
+        if (termos.stream().anyMatch(termo -> equivalentes("horario", termo))) {
+            termos.removeIf("funcionamento"::equals);
+        }
         return termos;
     }
 
@@ -150,7 +191,19 @@ public class BuscaConhecimentoService {
     static boolean equivalentes(String termoPergunta, String termoTrecho) {
         if (termoPergunta.equals(termoTrecho)) return true;
         if (termoPergunta.length() < 5 || termoTrecho.length() < 5) return false;
-        return termoTrecho.startsWith(termoPergunta) || termoPergunta.startsWith(termoTrecho);
+        return termoTrecho.startsWith(termoPergunta) || termoPergunta.startsWith(termoTrecho)
+                || letrasVizinhasTrocadas(termoPergunta, termoTrecho);
+    }
+
+    private static boolean letrasVizinhasTrocadas(String primeiro, String segundo) {
+        if (primeiro.length() != segundo.length() || !primeiro.chars().allMatch(Character::isLetter)) return false;
+        for (int i = 0; i < primeiro.length(); i++) {
+            if (primeiro.charAt(i) == segundo.charAt(i)) continue;
+            return i + 1 < primeiro.length() && primeiro.charAt(i) == segundo.charAt(i + 1)
+                    && primeiro.charAt(i + 1) == segundo.charAt(i)
+                    && primeiro.regionMatches(i + 2, segundo, i + 2, primeiro.length() - i - 2);
+        }
+        return false;
     }
 
     private static final class Candidato {

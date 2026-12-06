@@ -71,6 +71,28 @@ class BuscaConhecimentoServiceTests {
     }
 
     @Test
+    void reconheceExpedientePerguntaColoquialEErroDeDigitacao() {
+        for (String pergunta : List.of("qual o expediente do suporte?", "até que horas o suporte técnico?",
+                "qual o hroario de funcionamento do suporte?")) {
+            var resultado = busca.buscar(EMPRESA, pergunta);
+            assertEquals("Seção: Horário do suporte", resultado.fontes().getFirst().localizacao());
+            assertEquals(PoliticaInsuficiencia.Evidencia.SUFICIENTE,
+                    RespostaAutomaticaService.avaliarEvidencia(pergunta,
+                            new ContextoConhecimentoSeguro(EMPRESA, resultado.fontes())));
+        }
+    }
+
+    @Test
+    void ignoraNomeDoAmbienteSomenteQuandoCorrespondeAEmpresaAtual() {
+        assertEquals(List.of("empresa"), BuscaConhecimentoService.termosDaPergunta(
+                "qual é a empresa que existe na WXN?", "WXN - Demonstração"));
+        assertEquals(List.of("empresa"), BuscaConhecimentoService.termosDaPergunta(
+                "sobre a WXN", "WXN - Demonstração"));
+        assertEquals(List.of("horario", "alfa"), BuscaConhecimentoService.termosDaPergunta(
+                "horário da Alfa", "WXN - Demonstração"));
+    }
+
+    @Test
     void encontraOTrechoDaPerguntaPrimeiroComAIdentificacaoDaFonte() {
         ResultadoBusca resultado = busca.buscar(EMPRESA, "Qual o prazo de entrega?");
 

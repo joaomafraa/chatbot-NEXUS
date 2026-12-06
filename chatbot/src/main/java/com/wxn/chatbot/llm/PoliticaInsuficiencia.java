@@ -45,6 +45,8 @@ public class PoliticaInsuficiencia {
     /** Instrução para a montagem única do prompt pela integração de geração. */
     public static final String INSTRUCAO_GERACAO = """
             Responda sobre a empresa apenas com base nas informações oficiais fornecidas.
+            Se a pergunta for sobre qual empresa está descrita nos documentos, identifique-a pelo nome que consta neles.
+            Distinga a empresa descrita do nome do ambiente de atendimento. Só afirme vínculos explícitos nos documentos.
             Não invente preços, prazos, políticas ou serviços. Se os trechos não forem
             suficientes, informe a limitação, peça um esclarecimento quando útil e diga que
             o /menu oferece consultas, chamados e pedidos. Priorize o atendimento automático.

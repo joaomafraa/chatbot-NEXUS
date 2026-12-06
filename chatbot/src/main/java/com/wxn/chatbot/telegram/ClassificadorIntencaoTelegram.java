@@ -30,6 +30,7 @@ class ClassificadorIntencaoTelegram {
             AMBIGUA: pede mais de uma ação incompatível ou não é claro qual ação deseja.
             GERAL: pergunta informativa, saudação, negativa, hipótese ou outro assunto sem pedido de ação.
             Use GERAL para perguntas como "qual o preço do plano básico?" e "como funciona uma visita?".
+            Perguntas sobre a empresa, horário, localização ou serviços oferecidos são GERAL.
             """;
 
     enum Intencao {
