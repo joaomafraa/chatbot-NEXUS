@@ -126,12 +126,16 @@ class AtendimentoHumanoServiceTests {
     }
 
     @Test
-    void respostaVaziaNaoEhSalva() {
+    void respostaVaziaGeraOrientacaoSemAlterarAtendimentoAutomatico() {
         ProvedorLlm provedor = mock(ProvedorLlm.class);
         when(provedor.responder(anyList(), anyList())).thenReturn(" ");
         var respostas = novaResposta(provedor);
-        assertThrows(com.wxn.chatbot.llm.FalhaLlmException.class, () -> respostas.responder(id, id, 3L));
-        tx.executeWithoutResult(s -> assertEquals(2, em.find(Conversa.class, id).getMensagens().size()));
+        assertTrue(respostas.responder(id, id, 3L).contains("/menu"));
+        tx.executeWithoutResult(s -> {
+            Conversa salva = em.find(Conversa.class, id);
+            assertEquals(Conversa.Status.EM_ATENDIMENTO_AUTOMATICO, salva.getStatus());
+            assertEquals(3, salva.getMensagens().size());
+        });
     }
 
     private RespostaAutomaticaService novaResposta(ProvedorLlm provedor) {

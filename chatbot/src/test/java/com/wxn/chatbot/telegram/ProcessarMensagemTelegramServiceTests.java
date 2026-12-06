@@ -3,6 +3,66 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.Test;
 class ProcessarMensagemTelegramServiceTests {
+ @Test void classificacaoHumanaSoTransfereDepoisDaConfirmacao() {
+  var identificacao = mock(IdentificacaoTelegramService.class);
+  var registro = mock(RegistrarMensagemTelegramService.class);
+  var resposta = mock(RespostaTelegramService.class);
+  var fila = mock(FilaEnvioTelegramService.class);
+  var telegram = mock(TelegramCliente.class);
+  var transferencia = mock(TransferenciaTelegramService.class);
+  var classificador = mock(ClassificadorIntencaoTelegram.class);
+  var pedido = new MensagemTelegram(22, 30, 30, "Ana", "Vocês têm alguém disponível?");
+  var confirmacao = new MensagemTelegram(23, 30, 30, "Ana", "Falar com atendente");
+  when(identificacao.obterConversa(1L, 2L, 30, "Ana")).thenReturn(3L);
+  when(registro.registrar(eq(1L), eq(2L), any(MensagemTelegram.class))).thenReturn(true);
+  when(resposta.respostaExistenteOuPendente(1L, 3L)).thenReturn("");
+  when(classificador.classificar(pedido.texto())).thenReturn(ClassificadorIntencaoTelegram.Intencao.ATENDENTE);
+  when(transferencia.solicitar(1L, 3L)).thenReturn("Solicitação recebida.");
+  when(fila.marcarIncerteza(eq(1L), anyLong())).thenReturn(true);
+  when(fila.marcarEnviado(eq(1L), anyLong())).thenReturn(true);
+  var service = new ProcessarMensagemTelegramService(identificacao, registro, resposta, fila, telegram,
+          transferencia, mock(com.wxn.chatbot.security.ValidacaoClienteService.class),
+          mock(CadastroTelegramService.class), null, null, null, null, null, classificador);
+
+  assertTrue(service.processar(1, 2, pedido));
+  verify(telegram).enviarMensagem(eq(30L), contains("para confirmar"), eq(TelegramCliente.Teclado.CONFIRMAR_ATENDENTE));
+  verifyNoInteractions(transferencia);
+
+  assertTrue(service.processar(1, 2, confirmacao));
+  verify(transferencia).solicitar(1L, 3L);
+ }
+ @Test void linguagemNaturalIniciaOrcamentoMasPreservaUmaEtapaEmAndamento() {
+  var identificacao = mock(IdentificacaoTelegramService.class);
+  var registro = mock(RegistrarMensagemTelegramService.class);
+  var resposta = mock(RespostaTelegramService.class);
+  var fila = mock(FilaEnvioTelegramService.class);
+  var telegram = mock(TelegramCliente.class);
+  var orcamento = mock(OrcamentoTelegramService.class);
+  var classificador = spy(new ClassificadorIntencaoTelegram(null, ""));
+  var pedido = new MensagemTelegram(20, 30, 30, "Ana", "Queria uma cotação para minha empresa");
+  var comando = new MensagemTelegram(20, 30, 30, "Ana", "/orcamento");
+  var detalhe = new MensagemTelegram(21, 30, 30, "Ana", "Treinamento para minha equipe");
+  when(identificacao.obterConversa(1L, 2L, 30, "Ana")).thenReturn(3L);
+  when(registro.registrar(eq(1L), eq(2L), any(MensagemTelegram.class))).thenReturn(true);
+  when(resposta.respostaExistenteOuPendente(1L, 3L)).thenReturn("");
+  when(orcamento.atender(1, 3, comando)).thenReturn(java.util.Optional.of("Descreva o que você precisa."));
+  when(orcamento.atender(1, 3, detalhe)).thenReturn(java.util.Optional.of("Informe seu contato."));
+  when(fila.marcarIncerteza(eq(1L), anyLong())).thenReturn(true);
+  when(fila.marcarEnviado(eq(1L), anyLong())).thenReturn(true);
+  var service = new ProcessarMensagemTelegramService(identificacao, registro, resposta, fila, telegram,
+          mock(TransferenciaTelegramService.class), mock(com.wxn.chatbot.security.ValidacaoClienteService.class),
+          mock(CadastroTelegramService.class), null, null, null, null, orcamento, classificador);
+
+  assertTrue(service.processar(1, 2, pedido));
+  assertTrue(service.processar(1, 2, detalhe));
+
+  verify(registro).registrar(1L, 2L, pedido);
+  verify(telegram).enviarMensagem(30, "Descreva o que você precisa.");
+  verify(telegram).enviarMensagem(30, "Informe seu contato.");
+  verify(classificador).classificar(pedido.texto());
+  verifyNoMoreInteractions(classificador);
+  verify(resposta, never()).gerar(anyLong(), anyLong());
+ }
  @Test void menuOfereceOpcoesSemAvancarCadastroOuChamarIa() {
   var i=mock(IdentificacaoTelegramService.class); var r=mock(RegistrarMensagemTelegramService.class); var ia=mock(RespostaTelegramService.class); var f=mock(FilaEnvioTelegramService.class); var t=mock(TelegramCliente.class); var cadastro=mock(CadastroTelegramService.class);
   var m=new MensagemTelegram(15,20,20,"Ana","/menu"); when(i.obterConversa(1L,2L,20,"Ana")).thenReturn(3L); when(r.registrar(1L,2L,m)).thenReturn(true);

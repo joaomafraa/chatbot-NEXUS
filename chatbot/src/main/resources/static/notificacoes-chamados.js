@@ -134,6 +134,18 @@
       acoes.append(lida);
     }
 
+    acoes.append(window.exclusoesPainel.botao({
+      url: `/api/notificacoes-chamados/${n.id}`,
+      rotulo: `Excluir notificação do chamado ${n.protocolo}`,
+      confirmar: `Remover a notificação do chamado ${n.protocolo}?`,
+      pessoal: true,
+      sucesso: async () => {
+        await carregar();
+        await atualizarContador();
+        mostrarAviso('Notificação removida.');
+      },
+      erro: mensagem => mostrarAviso(mensagem, true)
+    }));
     li.append(topo, meta, descricao, acoes);
     return li;
   }

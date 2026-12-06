@@ -32,7 +32,7 @@ final class NavegacaoTelegram {
             Map.entry("pedir um orcamento", "/orcamento"), Map.entry("solicitar orcamento", "/orcamento"),
             Map.entry("falar com um atendente", "/atendente"), Map.entry("falar com uma pessoa", "/atendente"),
             Map.entry("ver minhas solicitacoes", "/solicitacoes"), Map.entry("consultar minhas solicitacoes", "/solicitacoes"),
-            Map.entry("ver meus planos", "/planos"), Map.entry("consultar meu plano", "/planos"),
+            Map.entry("planos", "/planos"), Map.entry("ver meus planos", "/planos"), Map.entry("consultar meu plano", "/planos"),
             Map.entry("solicitar uma demonstracao", "/demonstracao"), Map.entry("agendar uma reuniao", "/reuniao"),
             Map.entry("solicitar uma visita tecnica", "/visita"), Map.entry("cancelar", "/cancelar"),
             Map.entry("menu", "/menu"), Map.entry("ajuda", "/menu"), Map.entry("/ajuda", "/menu"));

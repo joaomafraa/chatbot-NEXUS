@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,6 +32,22 @@ public interface AtendenteRepository extends JpaRepository<Atendente, Long> {
 
     @Query("select (count(t) > 0) from Ticket t where t.responsavel.id = :id and t.status = com.wxn.chatbot.model.Ticket.StatusTicket.EM_ATENDIMENTO")
     boolean possuiTicketsEmAtendimento(@Param("id") Long id);
+
+    @Modifying
+    @Query(value = """
+            update conversas set status = 'ENCERRADA', data_encerramento = current_timestamp
+            where empresa_id = :empresa and responsavel_id = :id and status = 'EM_ATENDIMENTO_HUMANO'
+              and exists (select 1 from clientes c, chatbots b
+                  where c.id = conversas.cliente_id and b.id = conversas.chatbot_id
+                    and ((conversas.id = 900000001 and c.email = 'marina.exemplo@example.com'
+                          and b.nome = 'Assistente de exemplo')
+                      or (conversas.id = 900000012 and c.email = 'carla.demo@example.com'
+                          and b.nome = 'Assistente de demonstracao 900000012')))
+              and not exists (select 1 from tickets t where t.conversa_origem_id = conversas.id)
+              and not exists (select 1 from telegram_atualizacoes a where a.conversa_id = conversas.id)
+              and not exists (select 1 from telegram_contatos t where t.conversa_id = conversas.id)
+            """, nativeQuery = true)
+    int encerrarConversasDeExemplo(@Param("id") Long id, @Param("empresa") Long empresa);
 
     // Projecao escalar: descobre o tenant confiavel sem anexar uma entidade
     // potencialmente desatualizada ao contexto de persistencia antes dos locks.

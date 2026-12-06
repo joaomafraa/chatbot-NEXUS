@@ -39,7 +39,8 @@ public class TriagemTelegramService {
         }
         // Dúvidas gerais não precisam passar por um menu antes da busca documental.
         if (!suporte) return Optional.empty();
-        return preparar(conversa, mensagem, "Para direcionar seu atendimento, envie /suporte para ajuda técnica ou /comercial para informações e propostas. Você também pode pedir /atendente.");
+        return preparar(conversa, mensagem, "Você precisa de ajuda técnica ou de informações comerciais? "
+                + "Escolha /suporte ou /comercial, ou explique em uma frase o que precisa.");
     }
     private Optional<String> preparar(Conversa conversa, MensagemTelegram mensagem, String texto) {
         long id = conversa.getMensagens().stream().mapToLong(Mensagem::getId).max().orElse(0) + 1;

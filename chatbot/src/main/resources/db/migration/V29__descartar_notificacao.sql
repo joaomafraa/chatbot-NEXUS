@@ -1,0 +1,1 @@
+ALTER TABLE notificacoes_chamados ADD COLUMN descartada BOOLEAN NOT NULL DEFAULT FALSE;

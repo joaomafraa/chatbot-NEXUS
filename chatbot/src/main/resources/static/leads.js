@@ -6,7 +6,13 @@
   const form = document.querySelector('#form-lead');
   const formNotice = document.querySelector('#aviso-form-lead');
   const submit = form.querySelector('button[type="submit"]');
+  const exclusoes = window.exclusoesPainel;
+  const clientesPainel = document.querySelector('#clientes-painel');
+  const clientesLista = document.querySelector('#lista-clientes');
+  const clientesBusca = document.querySelector('#busca-clientes');
+  const clientesAviso = document.querySelector('#aviso-clientes');
   let items = [], loaded = false;
+  let clientes = [];
 
   function element(tag, value, cls) {
     const node = document.createElement(tag);
@@ -70,7 +76,14 @@
       fetch('/api/historico', {cache:'no-store'}).then(r => { if (!r.ok) throw Error(); return r.json(); }).then(conversas => {
         for (const conversa of conversas) { const option=element('option', `${conversa.clienteNome || 'Cliente'} · conversa #${conversa.id}`); option.value=conversa.id; selecionar.append(option); }
       }).catch(() => { avisoVinculo.textContent = 'Não foi possível carregar as conversas.'; });
-      card.append(resumo, selecionar, vincular, avisoVinculo); carregarResumo();
+      const excluir = exclusoes.botao({
+        url: `${exclusoes.base}/leads/${lead.id}`,
+        rotulo: `Excluir lead ${lead.nome || lead.contato}`,
+        confirmar: `Excluir definitivamente o lead ${lead.nome || lead.contato}?`,
+        sucesso: async () => { await load(); notice.textContent = 'Lead excluído.'; },
+        erro: mensagem => { notice.textContent = mensagem; }
+      });
+      card.append(resumo, selecionar, vincular, excluir, avisoVinculo); carregarResumo();
       list.append(card);
     }
   }
@@ -128,9 +141,54 @@
       submit.disabled = false;
     }
   });
-  refresh.addEventListener('click', load);
+  function desenharClientes() {
+    const busca = clientesBusca.value.trim().toLowerCase();
+    const filtrados = clientes.filter(cliente => [cliente.nome, cliente.telefone, cliente.email]
+      .some(valor => valor && valor.toLowerCase().includes(busca)) || !busca);
+    clientesLista.replaceChildren();
+    for (const cliente of filtrados) {
+      const nome = cliente.nome || `Cliente #${cliente.id}`;
+      const card = element('article', '', 'lead-card');
+      const contato = [cliente.telefone, cliente.email].filter(Boolean).join(' · ');
+      card.append(element('h3', nome), element('p', contato, 'lead-contact'), exclusoes.botao({
+        url: `${exclusoes.base}/clientes/${cliente.id}`,
+        rotulo: `Excluir cliente ${nome}`,
+        confirmar: `Excluir definitivamente o cadastro de ${nome}?`,
+        sucesso: async () => {
+          clientes = clientes.filter(item => item.id !== cliente.id);
+          desenharClientes();
+          clientesAviso.textContent = 'Cliente excluído.';
+        },
+        erro: mensagem => { clientesAviso.textContent = mensagem; }
+      }));
+      clientesLista.append(card);
+    }
+    if (!filtrados.length) clientesLista.append(element('p', 'Nenhum cliente encontrado.', 'lead-empty'));
+  }
+
+  async function carregarClientes() {
+    if (!await exclusoes.acesso) return;
+    clientesPainel.hidden = false;
+    clientesAviso.textContent = 'Carregando clientes…';
+    try {
+      const resposta = await fetch(`${exclusoes.base}/clientes`, { cache: 'no-store' });
+      if (!resposta.ok) throw new Error('Não foi possível carregar os clientes.');
+      clientes = await resposta.json();
+      desenharClientes();
+      clientesAviso.textContent = '';
+    } catch (erro) {
+      clientesAviso.textContent = erro.message;
+    }
+  }
+
+  refresh.addEventListener('click', () => { load(); carregarClientes(); });
   search.addEventListener('input', render);
-  function open() { if (location.hash === '#leads' && !loaded) load(); }
+  clientesBusca.addEventListener('input', desenharClientes);
+  function open() {
+    if (location.hash !== '#leads') return;
+    if (!loaded) load();
+    carregarClientes();
+  }
   window.addEventListener('hashchange', open);
   open();
 })();

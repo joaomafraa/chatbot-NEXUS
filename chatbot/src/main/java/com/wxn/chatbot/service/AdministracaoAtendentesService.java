@@ -85,6 +85,9 @@ public class AdministracaoAtendentesService {
     @Transactional
     public void remover(Long solicitanteId, Long atendenteId) {
         Par par = travar(solicitanteId, atendenteId);
+        if (atendenteId.equals(1L) && "ana.exemplo@example.com".equals(par.alvo().getEmail())) {
+            atendentes.encerrarConversasDeExemplo(atendenteId, par.alvo().getEmpresa().getId());
+        }
         if (atendentes.possuiConversasEmAtendimento(atendenteId) || atendentes.possuiTicketsEmAtendimento(atendenteId))
             throw new IllegalStateException("Conclua ou transfira os atendimentos e solicitações antes de remover esta pessoa.");
         par.alvo().removerDaEquipe(par.solicitante());

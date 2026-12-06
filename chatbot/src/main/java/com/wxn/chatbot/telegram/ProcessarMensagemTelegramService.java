@@ -2,6 +2,8 @@ package com.wxn.chatbot.telegram;
 
 import org.springframework.stereotype.Service;
 
+import com.wxn.chatbot.telegram.ClassificadorIntencaoTelegram.Intencao;
+
 /** Coordena uma mensagem por chamada; a busca contínua ainda não está ativada. */
 @Service
 public class ProcessarMensagemTelegramService {
@@ -18,6 +20,7 @@ public class ProcessarMensagemTelegramService {
     private final ConsultaServicosTelegramService servicos;
     private final PedidoAgendamentoTelegramService agendamento;
     private final OrcamentoTelegramService orcamento;
+    private final ClassificadorIntencaoTelegram classificador;
 
     public ProcessarMensagemTelegramService(IdentificacaoTelegramService identificacao,
             RegistrarMensagemTelegramService registro, RespostaTelegramService resposta,
@@ -61,7 +64,6 @@ public class ProcessarMensagemTelegramService {
                 aberturaChamado, servicos, agendamento, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public ProcessarMensagemTelegramService(IdentificacaoTelegramService identificacao,
             RegistrarMensagemTelegramService registro, RespostaTelegramService resposta,
             FilaEnvioTelegramService fila, TelegramCliente telegram, TransferenciaTelegramService transferencia,
@@ -69,6 +71,18 @@ public class ProcessarMensagemTelegramService {
             TriagemTelegramService triagem, AberturaChamadoTelegramService aberturaChamado,
             ConsultaServicosTelegramService servicos, PedidoAgendamentoTelegramService agendamento,
             OrcamentoTelegramService orcamento) {
+        this(identificacao, registro, resposta, fila, telegram, transferencia, validacao, cadastro, triagem,
+                aberturaChamado, servicos, agendamento, orcamento, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    ProcessarMensagemTelegramService(IdentificacaoTelegramService identificacao,
+            RegistrarMensagemTelegramService registro, RespostaTelegramService resposta,
+            FilaEnvioTelegramService fila, TelegramCliente telegram, TransferenciaTelegramService transferencia,
+            com.wxn.chatbot.security.ValidacaoClienteService validacao, CadastroTelegramService cadastro,
+            TriagemTelegramService triagem, AberturaChamadoTelegramService aberturaChamado,
+            ConsultaServicosTelegramService servicos, PedidoAgendamentoTelegramService agendamento,
+            OrcamentoTelegramService orcamento, ClassificadorIntencaoTelegram classificador) {
         this.identificacao = identificacao; this.registro = registro; this.resposta = resposta;
         this.fila = fila; this.telegram = telegram; this.transferencia = transferencia; this.validacao = validacao;
         this.cadastro = cadastro;
@@ -77,10 +91,12 @@ public class ProcessarMensagemTelegramService {
         this.servicos = servicos;
         this.agendamento = agendamento;
         this.orcamento = orcamento;
+        this.classificador = classificador;
     }
 
     public boolean processar(long empresaId, long chatbotId, MensagemTelegram mensagem) {
         if (mensagem == null) throw new IllegalArgumentException("Mensagem obrigatória.");
+        if (fila.atualizacaoExcluida(empresaId, mensagem.atualizacaoId())) return false;
         String original = mensagem.texto().strip();
         String entrada = NavegacaoTelegram.comando(original);
         String intencao = NavegacaoTelegram.normalizar(entrada);
@@ -138,16 +154,7 @@ public class ProcessarMensagemTelegramService {
                     : "Não consegui confirmar esse código. Confira os seis números. Se ele tiver expirado, tente /validar novamente.";
             if (confirmado) teclado = TelegramCliente.Teclado.MENU;
         } else if (entrada.equalsIgnoreCase("/solicitacoes")) {
-            try {
-                var itens = validacao.consultarSolicitacoesTelegram(empresaId, conversa, mensagem.usuarioId());
-                texto = itens.isEmpty() ? "Você ainda não tem solicitações registradas. Se precisar de suporte, use /chamado." : itens.stream()
-                        .map(item -> "• " + item.protocolo() + " — " + rotulo(item.tipo()) + " · " + rotulo(item.status()))
-                        .collect(java.util.stream.Collectors.joining("\n", "Suas solicitações mais recentes\n\n", ""));
-            } catch (SecurityException e) {
-                texto = "Para consultar suas solicitações, conclua seu cadastro compartilhando seu próprio telefone pelo botão do Telegram. Envie /start para continuar.";
-            } catch (RuntimeException e) {
-                texto = "Não consegui consultar suas solicitações agora. Tente novamente em alguns minutos ou peça ajuda com /atendente.";
-            }
+            texto = consultarSolicitacoes(empresaId, conversa, mensagem.usuarioId());
         } else if (entrada.equalsIgnoreCase("/planos") && servicos != null) {
             texto = executar("consulta_planos", () -> servicos.responder(empresaId, conversa));
         } else {
@@ -161,6 +168,9 @@ public class ProcessarMensagemTelegramService {
                     texto = executar("transferencia", () -> transferencia.solicitar(empresaId, conversa));
                 } else {
                     var fluxo = continuarFluxo(empresaId, conversa, dirigida);
+                    if (fluxo.isEmpty() && intencao.startsWith("/") && triagem != null) {
+                        fluxo = executar("triagem", () -> triagem.atender(empresaId, conversa, dirigida));
+                    }
                     preparado = fluxo.isPresent();
                     texto = preparado ? fluxo.get()
                             : executar("historico", () -> resposta.respostaExistenteOuPendente(empresaId, conversa));
@@ -181,7 +191,50 @@ public class ProcessarMensagemTelegramService {
             } else if (intencao.matches("obrigad[oa]|valeu|agradeco|muit[oa] obrigad[oa]")) {
                 texto = "De nada! Se precisar de mais alguma coisa, escreva aqui ou use /menu.";
             } else {
-                texto = executar("geracao_ia", () -> resposta.gerar(empresaId, conversa));
+                Intencao reconhecida = classificador == null || mensagem.compartilhouContato()
+                        ? Intencao.GERAL : classificador.classificar(original);
+                switch (reconhecida) {
+                    case MENU -> {
+                        texto = NavegacaoTelegram.APRESENTACAO;
+                        teclado = TelegramCliente.Teclado.MENU;
+                    }
+                    case ATENDENTE -> {
+                        texto = "Quer falar com uma pessoa? Toque em «Falar com atendente» para confirmar "
+                                + "ou escreva sua dúvida para continuar por aqui.";
+                        teclado = TelegramCliente.Teclado.CONFIRMAR_ATENDENTE;
+                    }
+                    case SOLICITACOES -> texto = consultarSolicitacoes(empresaId, conversa, mensagem.usuarioId());
+                    case PLANOS -> texto = executar("consulta_planos", () -> servicos.responder(empresaId, conversa));
+                    case OPCOES_PLANOS -> {
+                        texto = "Você quer conhecer as opções de contratação ou consultar um plano que já contratou? "
+                                + "Escolha «Meus planos» para consultar seu contrato, ou diga que tipo de serviço procura. "
+                                + "Se já souber o que precisa, você também pode pedir um orçamento.";
+                        teclado = TelegramCliente.Teclado.OPCOES_PLANOS;
+                    }
+                    case AJUDA_TECNICA -> {
+                        texto = "Posso ajudar com esse problema. Conte o que aconteceu e se apareceu alguma mensagem de erro. "
+                                + "Se quiser registrar o problema, toque em «Abrir chamado».";
+                        teclado = TelegramCliente.Teclado.OPCOES_SUPORTE;
+                    }
+                    case AMBIGUA -> {
+                        texto = "Qual dessas opções você quer seguir primeiro?";
+                        teclado = TelegramCliente.Teclado.MENU;
+                    }
+                    case CHAMADO, ORCAMENTO, DEMONSTRACAO, REUNIAO, VISITA -> {
+                        String comando = "/" + reconhecida.name().toLowerCase(java.util.Locale.ROOT);
+                        var pedido = new MensagemTelegram(mensagem.atualizacaoId(), mensagem.chatId(), mensagem.usuarioId(),
+                                mensagem.nome(), comando, mensagem.telefone());
+                        var fluxo = continuarFluxo(empresaId, conversa, pedido);
+                        preparado = fluxo.isPresent();
+                        texto = fluxo.orElse("Abra /menu para escolher como quer prosseguir.");
+                    }
+                    case GERAL -> {
+                        var triagemAtual = triagem == null ? java.util.Optional.<String>empty()
+                                : executar("triagem", () -> triagem.atender(empresaId, conversa, dirigida));
+                        preparado = triagemAtual.isPresent();
+                        texto = triagemAtual.orElseGet(() -> executar("geracao_ia", () -> resposta.gerar(empresaId, conversa)));
+                    }
+                }
             }
         }
         String conteudo = texto;
@@ -206,9 +259,20 @@ public class ProcessarMensagemTelegramService {
                 .or(() -> agendamento == null ? java.util.Optional.empty()
                         : executar("pedido_agendamento", () -> agendamento.atender(empresa, conversa, mensagem)))
                 .or(() -> aberturaChamado == null ? java.util.Optional.empty()
-                        : executar("abertura_chamado", () -> aberturaChamado.atender(empresa, conversa, mensagem)))
-                .or(() -> triagem == null ? java.util.Optional.empty()
-                        : executar("triagem", () -> triagem.atender(empresa, conversa, mensagem)));
+                        : executar("abertura_chamado", () -> aberturaChamado.atender(empresa, conversa, mensagem)));
+    }
+
+    private String consultarSolicitacoes(long empresaId, long conversa, long usuarioId) {
+        try {
+            var itens = validacao.consultarSolicitacoesTelegram(empresaId, conversa, usuarioId);
+            return itens.isEmpty() ? "Você ainda não tem solicitações registradas. Se precisar de suporte, use /chamado." : itens.stream()
+                    .map(item -> "• " + item.protocolo() + " — " + rotulo(item.tipo()) + " · " + rotulo(item.status()))
+                    .collect(java.util.stream.Collectors.joining("\n", "Suas solicitações mais recentes\n\n", ""));
+        } catch (SecurityException e) {
+            return "Para consultar suas solicitações, conclua seu cadastro compartilhando seu próprio telefone pelo botão do Telegram. Envie /start para continuar.";
+        } catch (RuntimeException e) {
+            return "Não consegui consultar suas solicitações agora. Tente novamente em alguns minutos ou peça ajuda com /atendente.";
+        }
     }
 
     private static String rotulo(Enum<?> valor) {

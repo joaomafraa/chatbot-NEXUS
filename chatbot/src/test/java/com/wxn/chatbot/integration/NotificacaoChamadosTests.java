@@ -205,6 +205,21 @@ class NotificacaoChamadosTests {
     }
 
     @Test
+    void descartarAfetaApenasODestinatarioESobreviveAoReprocessamento() {
+        TicketAberto chamado = abrirChamado.abrir(61L, 6001L, "Falha de conexão");
+        Long avisoDoBruno = avisoDe(chamado.id(), 602L);
+        long antes = servico.contarNaoLidas(602L);
+        assertThrows(NoSuchElementException.class, () -> servico.descartar(601L, avisoDoBruno));
+
+        servico.descartar(602L, avisoDoBruno);
+        assertEquals(0, servico.notificarNovoChamado(chamado.id()).criadas());
+
+        assertEquals(antes - 1, servico.contarNaoLidas(602L));
+        assertTrue(servico.listar(602L, false).stream().noneMatch(n -> n.ticketId().equals(chamado.id())));
+        assertTrue(servico.listar(601L, true).stream().anyMatch(n -> n.ticketId().equals(chamado.id())));
+    }
+
+    @Test
     void marcarTodasSoAfetaQuemPediu() {
         abrirChamado.abrir(61L, 6001L, "Sem internet");
         long daAnaAntes = servico.contarNaoLidas(601L);

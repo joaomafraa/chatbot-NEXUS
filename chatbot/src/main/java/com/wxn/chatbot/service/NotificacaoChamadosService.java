@@ -96,17 +96,25 @@ public class NotificacaoChamadosService {
         Atendente atendente = exigirAtendenteAtivo(atendenteId);
         Long empresaId = atendente.getEmpresa().getId();
         List<NotificacaoChamado> lista = somenteNaoLidas
-                ? notificacoes.findTop50ByEmpresaIdAndDestinatarioIdAndLidaEmIsNullOrderByCriadaEmDescIdDesc(
+                ? notificacoes.findTop50ByEmpresaIdAndDestinatarioIdAndDescartadaFalseAndLidaEmIsNullOrderByCriadaEmDescIdDesc(
                         empresaId, atendente.getId())
-                : notificacoes.findTop50ByEmpresaIdAndDestinatarioIdOrderByCriadaEmDescIdDesc(
+                : notificacoes.findTop50ByEmpresaIdAndDestinatarioIdAndDescartadaFalseOrderByCriadaEmDescIdDesc(
                         empresaId, atendente.getId());
         return lista.stream().map(NotificacaoChamadosService::resumir).toList();
+    }
+
+    @Transactional
+    public void descartar(Long atendenteId, Long id) {
+        Atendente atendente = exigirAtendenteAtivo(atendenteId);
+        if (notificacoes.descartar(id, atendente.getEmpresa().getId(), atendenteId) == 0) {
+            throw new NoSuchElementException("Notificacao nao encontrada.");
+        }
     }
 
     @Transactional(readOnly = true)
     public long contarNaoLidas(Long atendenteId) {
         Atendente atendente = exigirAtendenteAtivo(atendenteId);
-        return notificacoes.countByEmpresaIdAndDestinatarioIdAndLidaEmIsNull(
+        return notificacoes.countByEmpresaIdAndDestinatarioIdAndDescartadaFalseAndLidaEmIsNull(
                 atendente.getEmpresa().getId(), atendente.getId());
     }
 
@@ -118,7 +126,7 @@ public class NotificacaoChamadosService {
         }
         // Aviso de outra pessoa ou de outra empresa responde igual a um que nao existe.
         NotificacaoChamado notificacao = notificacoes
-                .findByIdAndEmpresaIdAndDestinatarioId(notificacaoId, atendente.getEmpresa().getId(), atendente.getId())
+                .findByIdAndEmpresaIdAndDestinatarioIdAndDescartadaFalse(notificacaoId, atendente.getEmpresa().getId(), atendente.getId())
                 .orElseThrow(() -> new NoSuchElementException("Notificação não encontrada."));
         notificacao.marcarComoLida(atendente);
         return resumir(notificacao);

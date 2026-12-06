@@ -16,13 +16,15 @@ class PoliticaInsuficienciaTests {
     @Test void perguntaAmbiguaPedeDetalhesSemTransferir() {
         var decisao = politica.avaliar(true, PoliticaInsuficiencia.Evidencia.AUSENTE, vazio);
         assertEquals(PoliticaInsuficiencia.Acao.ESCLARECER, decisao.acao());
-        assertTrue(decisao.mensagem().contains("/atendente"));
+        assertTrue(decisao.mensagem().contains("/menu"));
+        assertFalse(decisao.mensagem().contains("/atendente"));
     }
 
     @Test void semFonteNaoAutorizaRespostaMesmoSeInformadaComoSuficiente() {
         var decisao = politica.avaliar(false, PoliticaInsuficiencia.Evidencia.SUFICIENTE, vazio);
         assertEquals(PoliticaInsuficiencia.Motivo.SEM_FONTE, decisao.motivo());
-        assertTrue(decisao.mensagem().contains("/atendente"));
+        assertTrue(decisao.mensagem().contains("/menu"));
+        assertFalse(decisao.mensagem().contains("/atendente"));
     }
 
     @Test void trechoExistenteNaoBastaQuandoNaoRespondeAPergunta() {

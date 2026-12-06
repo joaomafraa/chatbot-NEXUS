@@ -20,21 +20,30 @@ public interface NotificacaoChamadoRepository extends JpaRepository<NotificacaoC
     boolean existsByTicketIdAndDestinatarioIdAndTipo(Long ticketId, Long atendenteId, TipoNotificacao tipo);
 
     @EntityGraph(attributePaths = {"ticket", "ticket.cliente"})
-    List<NotificacaoChamado> findTop50ByEmpresaIdAndDestinatarioIdOrderByCriadaEmDescIdDesc(
+    List<NotificacaoChamado> findTop50ByEmpresaIdAndDestinatarioIdAndDescartadaFalseOrderByCriadaEmDescIdDesc(
             Long empresaId, Long atendenteId);
 
     @EntityGraph(attributePaths = {"ticket", "ticket.cliente"})
-    List<NotificacaoChamado> findTop50ByEmpresaIdAndDestinatarioIdAndLidaEmIsNullOrderByCriadaEmDescIdDesc(
+    List<NotificacaoChamado> findTop50ByEmpresaIdAndDestinatarioIdAndDescartadaFalseAndLidaEmIsNullOrderByCriadaEmDescIdDesc(
             Long empresaId, Long atendenteId);
 
-    long countByEmpresaIdAndDestinatarioIdAndLidaEmIsNull(Long empresaId, Long atendenteId);
+    long countByEmpresaIdAndDestinatarioIdAndDescartadaFalseAndLidaEmIsNull(Long empresaId, Long atendenteId);
 
-    Optional<NotificacaoChamado> findByIdAndEmpresaIdAndDestinatarioId(Long id, Long empresaId, Long atendenteId);
+    Optional<NotificacaoChamado> findByIdAndEmpresaIdAndDestinatarioIdAndDescartadaFalse(Long id, Long empresaId, Long atendenteId);
+
+    @Modifying
+    @Query("""
+            update NotificacaoChamado n set n.descartada = true
+            where n.id = :id and n.empresa.id = :empresaId and n.destinatario.id = :atendenteId
+            """)
+    int descartar(@Param("id") Long id, @Param("empresaId") Long empresaId,
+            @Param("atendenteId") Long atendenteId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             update NotificacaoChamado n set n.lidaEm = :agora
-            where n.empresa.id = :empresaId and n.destinatario.id = :atendenteId and n.lidaEm is null
+            where n.empresa.id = :empresaId and n.destinatario.id = :atendenteId
+                and n.lidaEm is null and n.descartada = false
             """)
     int marcarTodasComoLidas(@Param("empresaId") Long empresaId, @Param("atendenteId") Long atendenteId,
             @Param("agora") Instant agora);

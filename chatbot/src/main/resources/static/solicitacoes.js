@@ -230,6 +230,21 @@
     if (ticket.contatoOrcamento) campo(pedido.dados, 'Contato para retorno (orçamento)', ticket.contatoOrcamento);
     const descricao = elemento('p', ticket.descricao, 'request-description');
     pedido.secao.append(descricao);
+    const exclusoes = window.exclusoesPainel;
+    pedido.secao.append(exclusoes.botao({
+      url: `${exclusoes.base}/solicitacoes/${ticket.id}`,
+      rotulo: `Excluir solicitação ${ticket.protocolo}`,
+      confirmar: `Excluir definitivamente a solicitação ${ticket.protocolo} e as notificações associadas?`,
+      sucesso: async () => {
+        if (selecionadaId === ticket.id) {
+          limparDetalhe();
+          document.dispatchEvent(new CustomEvent('solicitacao-selecionada', { detail: null }));
+        }
+        await carregar();
+        informar('Solicitação excluída.');
+      },
+      erro: mensagem => informar(mensagem, true)
+    }));
 
     const pessoa = bloco('Solicitante');
     const solicitante = ticket.solicitante || {};

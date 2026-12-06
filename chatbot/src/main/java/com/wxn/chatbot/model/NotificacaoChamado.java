@@ -3,6 +3,8 @@ package com.wxn.chatbot.model;
 import java.time.Instant;
 import java.util.Objects;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.wxn.chatbot.model.ResponsavelNotificacao.TipoNotificacao;
 
 import jakarta.persistence.Column;
@@ -25,8 +27,11 @@ import jakarta.persistence.Table;
  * "criada" quer dizer disponivel no painel; "lida" quer dizer que o proprio destinatario abriu.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "notificacoes_chamados")
 public class NotificacaoChamado {
+    @Column(nullable = false)
+    private boolean descartada;
 
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "notificacoes_chamados_id_gen")

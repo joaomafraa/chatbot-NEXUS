@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,6 +52,7 @@ class AdministracaoApiTests {
 
     @Autowired private WebApplicationContext context;
     @Autowired private EntityManager entityManager;
+    @Autowired private JdbcTemplate banco;
 
     private MockMvc mvc;
 
@@ -152,6 +155,72 @@ class AdministracaoApiTests {
     }
 
     // ---------- Atendentes ----------
+
+    @Test
+    @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")
+    void exclusaoRespeitaVinculosEEmpresa() throws Exception {
+        banco.update("""
+                insert into clientes (id, nome, empresa_id, identidade_confirmada)
+                values (701, 'Cliente A', 31, false), (702, 'Cliente B', 32, false)
+                """);
+        banco.update("""
+                insert into chatbots (id, nome, empresa_id, mensagem_boas_vindas, ativo)
+                values (703, 'Assistente', 31, 'Olá', true)
+                """);
+        banco.update("""
+                insert into conversas (id, cliente_id, empresa_id, chatbot_id, status, data_inicio, data_encerramento)
+                values (704, 701, 31, 703, 'ENCERRADA', current_timestamp, current_timestamp)
+                """);
+        banco.update("insert into telegram_atualizacoes (empresa_id, atualizacao_id, conversa_id) values (31, 123, 704)");
+        banco.update("insert into conversas_arquivadas (atendente_id, conversa_id) values (301, 704)");
+        banco.update("""
+                insert into tickets (id, protocolo, descricao, tipo, data_abertura, empresa_id, cliente_id, conversa_origem_id, status)
+                values (705, 'TESTE-705', 'Solicitação', 'SUPORTE', current_timestamp, 31, 701, 704, 'PENDENTE')
+                """);
+        banco.update("""
+                insert into leads (id, empresa_id, tipo_contato, contato, origem, necessidade, necessidade_chave, data_criacao)
+                values (706, 31, 'EMAIL', 'lead@example.com', 'SITE', 'Orçamento', 'orcamento', current_timestamp)
+                """);
+        banco.update("insert into lead_conversas (lead_id, conversa_id, empresa_id) values (706, 704, 31)");
+
+        mvc.perform(delete("/api/admin/exclusoes/clientes/702").with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/admin/exclusoes/clientes/701").with(csrf())).andExpect(status().isConflict());
+        mvc.perform(delete("/api/admin/exclusoes/conversas/704").with(csrf())).andExpect(status().isConflict());
+        mvc.perform(delete("/api/admin/exclusoes/leads/706").with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/exclusoes/solicitacoes/705").with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/exclusoes/conversas/704").with(csrf())).andExpect(status().isNoContent());
+        assertEquals(1, banco.queryForObject("""
+                select count(*) from telegram_atualizacoes_excluidas where empresa_id = 31 and atualizacao_id = 123
+                """, Integer.class));
+        mvc.perform(delete("/api/admin/exclusoes/clientes/701").with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/admin/exclusoes/clientes")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")
+    void removeAnaEncerrandoSomenteAConversaDeDemonstracao() throws Exception {
+        banco.update("""
+                insert into atendentes (id, nome, email, empresa_id, perfil, ativo)
+                values (1, 'Ana (exemplo)', 'ana.exemplo@example.com', 31, 'ATENDENTE', true)
+                """);
+        banco.update("""
+                insert into clientes (id, nome, email, empresa_id, identidade_confirmada)
+                values (801, 'Marina', 'marina.exemplo@example.com', 31, false)
+                """);
+        banco.update("""
+                insert into chatbots (id, nome, empresa_id, mensagem_boas_vindas, ativo)
+                values (802, 'Assistente de exemplo', 31, 'Olá', true)
+                """);
+        banco.update("""
+                insert into conversas (id, cliente_id, empresa_id, chatbot_id, responsavel_id, status, data_inicio)
+                values (900000001, 801, 31, 802, 1, 'EM_ATENDIMENTO_HUMANO', current_timestamp)
+                """);
+
+        mvc.perform(delete("/api/admin/atendentes/1").with(csrf())).andExpect(status().isNoContent());
+        entityManager.flush();
+        assertEquals(true, banco.queryForObject("select removido from atendentes where id = 1", Boolean.class));
+        assertEquals("ENCERRADA", banco.queryForObject("select status from conversas where id = 900000001", String.class));
+    }
 
     @Test
     @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")

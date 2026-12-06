@@ -46,6 +46,9 @@ public class TelegramCliente {
         PEDIR_TELEFONE,
         /** Menu clicável com comandos e opção de compartilhar contato. */
         MENU,
+        OPCOES_PLANOS,
+        OPCOES_SUPORTE,
+        CONFIRMAR_ATENDENTE,
         /** Retira o botão anterior da tela do usuário. */
         REMOVER
     }
@@ -75,6 +78,15 @@ public class TelegramCliente {
                     "resize_keyboard", true, "one_time_keyboard", false));
         } else if (teclado == Teclado.REMOVER) {
             corpo.put("reply_markup", Map.of("remove_keyboard", true));
+        } else if (teclado != Teclado.NENHUM) {
+            List<Map<String, String>> opcoes = switch (teclado) {
+                case OPCOES_PLANOS -> List.of(Map.of("text", "Meus planos"), Map.of("text", "Pedir orçamento"));
+                case OPCOES_SUPORTE -> List.of(Map.of("text", "Abrir chamado"));
+                case CONFIRMAR_ATENDENTE -> List.of(Map.of("text", "Falar com atendente"));
+                default -> throw new IllegalArgumentException("Teclado não reconhecido.");
+            };
+            corpo.put("reply_markup", Map.of("keyboard", List.of(opcoes),
+                    "resize_keyboard", true, "one_time_keyboard", true));
         }
         executar("sendMessage", corpo);
     }

@@ -10,6 +10,14 @@ public class FilaEnvioTelegramService {
     private final EntityManager em;
     public FilaEnvioTelegramService(EntityManager em) { this.em = em; }
 
+    @Transactional(readOnly = true)
+    public boolean atualizacaoExcluida(long empresaId, long atualizacaoId) {
+        return !em.createNativeQuery("""
+                select atualizacao_id from telegram_atualizacoes_excluidas
+                where empresa_id = :empresa and atualizacao_id = :id
+                """).setParameter("empresa", empresaId).setParameter("id", atualizacaoId).getResultList().isEmpty();
+    }
+
     @Transactional
     public void preparar(long empresaId, long atualizacaoId, long chatId, String conteudo) {
         if (empresaId <= 0 || atualizacaoId < 0 || chatId <= 0 || conteudo == null || conteudo.isBlank())

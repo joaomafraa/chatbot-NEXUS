@@ -18,7 +18,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.wxn.chatbot.llm.ContextoConhecimentoObsoletoException;
-import com.wxn.chatbot.llm.FalhaLlmException;
 import com.wxn.chatbot.llm.FonteDisponivel;
 import com.wxn.chatbot.llm.ProvedorLlm;
 import com.wxn.chatbot.llm.RespostaAutomaticaService;
@@ -115,8 +114,9 @@ class RespostaFundamentadaTests {
 
         String resposta = respostas.responder(id, id, 2L);
 
-        assertTrue(resposta.contains("Não encontrei informação oficial suficiente"));
-        assertTrue(resposta.contains("/atendente"));
+        assertTrue(resposta.contains("Não encontrei essa informação"));
+        assertTrue(resposta.contains("/menu"));
+        assertFalse(resposta.contains("/atendente"));
         verify(provedor, never()).responder(anyList(), anyList());
         verify(provedor, never()).responder(anyList());
         assertEquals(resposta, ultimaMensagem().getConteudo());
@@ -129,7 +129,7 @@ class RespostaFundamentadaTests {
 
         String resposta = respostas.responder(id, id, 2L);
 
-        assertTrue(resposta.startsWith("Pode explicar melhor sua dúvida?"));
+        assertTrue(resposta.startsWith("Pode me contar em uma frase o que você precisa?"));
         verify(provedor, never()).responder(anyList(), anyList());
     }
 
@@ -139,7 +139,7 @@ class RespostaFundamentadaTests {
 
         String resposta = respostas.responder(id, id, 2L);
 
-        assertTrue(resposta.contains("não são suficientes para responder com segurança"));
+        assertTrue(resposta.contains("falta um detalhe para responder"));
         verify(provedor, never()).responder(anyList(), anyList());
     }
 
@@ -180,14 +180,17 @@ class RespostaFundamentadaTests {
     }
 
     @Test
-    void respostaVaziaOuSoComRotuloNaoESalva() {
+    void respostaVaziaOuSoComRotuloOrientaParaAsOpcoesAutomaticas() {
         perguntar("Qual o prazo de entrega?");
         when(provedor.responder(anyList(), anyList())).thenReturn("  ");
-        assertThrows(FalhaLlmException.class, () -> respostas.responder(id, id, 2L));
+        String alternativa = respostas.responder(id, id, 2L);
+        assertTrue(alternativa.contains("/menu"));
+        assertEquals(alternativa, ultimaMensagem().getConteudo());
 
         when(provedor.responder(anyList(), anyList())).thenReturn("[F1]");
-        assertThrows(FalhaLlmException.class, () -> respostas.responder(id, id, 2L));
-        assertEquals(1, mensagens().size());
+        assertEquals(alternativa, respostas.responder(id, id, 3L));
+        assertEquals(alternativa, ultimaMensagem().getConteudo());
+        assertTrue(fontes.citadas(id, id, 3L).isEmpty());
     }
 
     @Test

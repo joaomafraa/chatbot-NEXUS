@@ -63,7 +63,20 @@ public class RespostaAutomaticaService {
         }
 
         List<FonteDisponivel> fornecidas = ReferenciasResposta.numerar(contexto.fontes());
-        String resposta = provedor.responder(entrada.historico(), fornecidas);
+        ReferenciasResposta.Resultado referencias;
+        try {
+            referencias = gerarResposta(entrada.historico(), fornecidas);
+        } catch (FalhaLlmException erro) {
+            return salvar(conversaId, empresaId, mensagemId, entrada.historico(), null,
+                    PoliticaInsuficiencia.MODELO_INDISPONIVEL, List.of(), List.of());
+        }
+        return salvar(conversaId, empresaId, mensagemId, entrada.historico(), contexto, referencias.texto(),
+                referencias.citadas(), fornecidas);
+    }
+
+    private ReferenciasResposta.Resultado gerarResposta(List<ProvedorLlm.TrechoConversa> historico,
+            List<FonteDisponivel> fornecidas) {
+        String resposta = provedor.responder(historico, fornecidas);
         if (resposta == null || resposta.isBlank()) throw new FalhaLlmException("O provedor retornou uma resposta vazia.");
         ReferenciasResposta.Resultado referencias;
         try {
@@ -73,8 +86,7 @@ public class RespostaAutomaticaService {
         }
         if (referencias.texto().replaceAll("\\[[0-9, ]+]", "").isBlank())
             throw new FalhaLlmException("O provedor retornou apenas referências, sem texto.");
-        return salvar(conversaId, empresaId, mensagemId, entrada.historico(), contexto, referencias.texto(),
-                referencias.citadas(), fornecidas);
+        return referencias;
     }
 
     private String salvar(Long conversaId, Long empresaId, Long mensagemId, List<ProvedorLlm.TrechoConversa> historico,

@@ -121,7 +121,7 @@
   document.addEventListener('solicitacao-selecionada', async evento => {
     const ticket = evento.detail;
     if (!ticket || ticketAtual?.id !== ticket.id) confirmandoConclusao = false;
-    if (avisoDoTicket !== ticket.id) informar('');
+    if (avisoDoTicket !== ticket?.id) informar('');
     ticketAtual = ticket;
     await carregarUsuario();
     // Ignora se outra solicitacao foi aberta enquanto o usuario era consultado.

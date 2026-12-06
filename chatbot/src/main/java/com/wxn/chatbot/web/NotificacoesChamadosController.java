@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,6 +50,15 @@ public class NotificacoesChamadosController {
     @PostMapping("/{id}/lida")
     public NotificacaoChamadoResumo marcarComoLida(@PathVariable Long id) {
         return executar(() -> notificacoes.marcarComoLida(contexto.atendenteIdAtual(), id));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void descartar(@PathVariable Long id) {
+        executar(() -> {
+            notificacoes.descartar(contexto.atendenteIdAtual(), id);
+            return null;
+        });
     }
 
     @PostMapping("/lidas")

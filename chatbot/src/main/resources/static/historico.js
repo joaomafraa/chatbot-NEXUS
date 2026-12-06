@@ -156,7 +156,18 @@ function criarItem(conversa) {
     try { const restaurar = abaAtual === 'arquivo'; await postSeguro(`/api/arquivo-conversas/${conversa.id}`, {}, restaurar ? 'DELETE' : 'POST'); await carregar(null); informar(restaurar ? 'Conversa restaurada.' : 'Conversa arquivada.'); }
     catch (erro) { informar(erro.message, true); lixeira.disabled = false; }
   });
-  linha.append(botao, lixeira); return linha;
+  linha.append(botao, lixeira);
+  if (abaAtual === 'arquivo') {
+    const exclusoes = window.exclusoesPainel;
+    linha.append(exclusoes.botao({
+      url: `${exclusoes.base}/conversas/${conversa.id}`,
+      rotulo: `Excluir conversa de ${nome}`,
+      confirmar: `Excluir definitivamente a conversa #${conversa.id} e todas as suas mensagens?`,
+      sucesso: async () => { await carregar(null); informar('Conversa excluída.'); },
+      erro: mensagem => informar(mensagem, true)
+    }));
+  }
+  return linha;
 }
 // Redesenha a lista a partir dos itens carregados, aplicando a busca por nome.
 function desenhar(animar = true) {
