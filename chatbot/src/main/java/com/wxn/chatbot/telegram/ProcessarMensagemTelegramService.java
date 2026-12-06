@@ -136,27 +136,13 @@ public class ProcessarMensagemTelegramService {
         } else if (intencao.equals("/menu")) {
             texto = NavegacaoTelegram.APRESENTACAO;
             teclado = TelegramCliente.Teclado.MENU;
-        } else if (entrada.equalsIgnoreCase("/validar")) {
-            try {
-                validacao.solicitar(empresaId, conversa);
-                texto = "Solicitei o envio do código ao seu e-mail cadastrado.\n\n"
-                        + "Quando receber, digite os seis números aqui. Depois, escolha «Minhas solicitações» ou «Meus planos» em /menu.";
-            } catch (RuntimeException e) {
-                texto = "Não consegui iniciar uma nova confirmação agora. Se você já recebeu um código, digite os seis números aqui. "
-                        + "Caso contrário, aguarde alguns minutos e tente /validar novamente ou peça ajuda com /atendente.";
-            }
-        } else if (codigo) {
-            String informado = comandoCodigo ? entrada.substring(7).strip() : entrada;
-            boolean confirmado;
-            try { confirmado = validacao.confirmar(empresaId, conversa, informado); }
-            catch (RuntimeException e) { confirmado = false; }
-            texto = confirmado ? "Identidade confirmada. Você já pode escolher «Minhas solicitações» ou «Meus planos» no teclado."
-                    : "Não consegui confirmar esse código. Confira os seis números. Se ele tiver expirado, tente /validar novamente.";
-            if (confirmado) teclado = TelegramCliente.Teclado.MENU;
+        } else if (codigo || intencao.equals("/validar") || intencao.equals("confirmar identidade")) {
+            texto = "As consultas usam seu cadastro no Telegram. Escolha «Minhas solicitações» ou «Meus planos» no menu.";
+            teclado = TelegramCliente.Teclado.MENU;
         } else if (entrada.equalsIgnoreCase("/solicitacoes")) {
             texto = consultarSolicitacoes(empresaId, conversa, mensagem.usuarioId());
         } else if (entrada.equalsIgnoreCase("/planos") && servicos != null) {
-            texto = executar("consulta_planos", () -> servicos.responder(empresaId, conversa));
+            texto = executar("consulta_planos", () -> servicos.responder(empresaId, conversa, mensagem.usuarioId()));
         } else {
             // HU07.1/HU07.2: identificacao e cadastro antes da IA; a resposta ja vem preparada na fila.
             var etapa = pediuAtendente ? java.util.Optional.<CadastroTelegramService.Resposta>empty()
@@ -204,7 +190,7 @@ public class ProcessarMensagemTelegramService {
                         teclado = TelegramCliente.Teclado.CONFIRMAR_ATENDENTE;
                     }
                     case SOLICITACOES -> texto = consultarSolicitacoes(empresaId, conversa, mensagem.usuarioId());
-                    case PLANOS -> texto = executar("consulta_planos", () -> servicos.responder(empresaId, conversa));
+                    case PLANOS -> texto = executar("consulta_planos", () -> servicos.responder(empresaId, conversa, mensagem.usuarioId()));
                     case OPCOES_PLANOS -> {
                         texto = "Você quer conhecer as opções de contratação ou consultar um plano que já contratou? "
                                 + "Escolha «Meus planos» para consultar seu contrato, ou diga que tipo de serviço procura. "

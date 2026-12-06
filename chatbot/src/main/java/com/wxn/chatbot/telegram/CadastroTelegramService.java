@@ -24,7 +24,7 @@ import jakarta.persistence.EntityManager;
  * - empresa e chatbot vem da configuracao do bot (IdentificacaoTelegramService), nunca do chat;
  * - o telefone so e aceito quando o usuario compartilha o PROPRIO contato pelo botao do
  *   Telegram (MensagemTelegram.telefone). Numero digitado nao localiza nem cadastra ninguem;
- * - telefone reconhecido nao comprova identidade: dados restritos continuam exigindo /validar.
+ * - consultas no Telegram usam o vínculo com o cadastro concluído.
  *
  * Etapas (coluna telegram_contatos.etapa_cadastro):
  * AGUARDANDO_TELEFONE -> numero conhecido na empresa: liga o contato e a conversa ao cliente -> CONCLUIDO
@@ -53,7 +53,7 @@ public class CadastroTelegramService {
             + TelegramCliente.BOTAO_TELEFONE + "\".";
     static final String CADASTRO_LOCALIZADO = "Localizei um cadastro associado a este número. "
             + "Escreva sua dúvida ou abra /menu para ver as opções. "
-            + "Use /solicitacoes para consultar seus protocolos. Para consultar planos, valide sua identidade.";
+            + "Use /solicitacoes para consultar seus protocolos ou /planos para ver seus planos.";
     static final String PEDIR_NOME = "Ainda não encontrei seu cadastro. Como posso chamar você? Envie seu nome completo.";
     static final String NOME_INVALIDO = "Não entendi seu nome. Envie seu nome completo, por exemplo: Marina Costa.";
     static final String EMPRESA_INVALIDA = "Envie o nome da empresa que você representa (até 120 caracteres) ou /pular.";

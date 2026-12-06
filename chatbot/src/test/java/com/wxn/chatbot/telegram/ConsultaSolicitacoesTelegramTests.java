@@ -31,15 +31,11 @@ class ConsultaSolicitacoesTelegramTests {
     }
 
     @Test
-    void validaComInstrucaoClaraEInformaFalhaDeEnvio() {
+    void comandoAntigoOrientaParaCadastroSemEnviarCodigo() {
         var comando = new MensagemTelegram(10, 20, 20, "Ana", "/validar");
         processamento.processar(1, 2, comando);
-        verify(telegram).enviarMensagem(eq(20L), contains("digite os seis números aqui"));
-        reset(telegram);
-        doThrow(new IllegalStateException("SMTP")).when(validacao).solicitar(1, 3);
-        processamento.processar(1, 2, comando);
-        verify(telegram).enviarMensagem(eq(20L), startsWith("Não consegui iniciar"));
-        verify(telegram, never()).enviarMensagem(eq(20L), contains("SMTP"));
+        verify(telegram).enviarMensagem(eq(20L), contains("cadastro no Telegram"), eq(TelegramCliente.Teclado.MENU));
+        verifyNoInteractions(validacao, resposta);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.wxn.chatbot.service;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,9 +46,17 @@ public class ConsultaServicosContratadosService {
 
     // empresaId e conversaId vem do canal validado; o cliente sai da validacao, nunca do pedido.
     public Resultado consultar(long empresaId, long conversaId) {
+        return consultar(() -> validacao.exigirContextoValidado(empresaId, conversaId));
+    }
+
+    public Resultado consultarTelegram(long empresaId, long conversaId, long usuarioId) {
+        return consultar(() -> validacao.exigirCadastroTelegram(empresaId, conversaId, usuarioId));
+    }
+
+    private Resultado consultar(Supplier<ValidacaoClienteService.ContextoClienteValidado> obterContexto) {
         ValidacaoClienteService.ContextoClienteValidado contexto;
         try {
-            contexto = validacao.exigirContextoValidado(empresaId, conversaId);
+            contexto = obterContexto.get();
         } catch (SecurityException semValidacao) {
             return Resultado.vazio(Situacao.VALIDACAO_NECESSARIA);
         } catch (RuntimeException erro) {

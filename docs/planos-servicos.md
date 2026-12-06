@@ -6,7 +6,7 @@ O cliente envia `/planos` no Telegram, ou toca no botão do menu, e recebe os pl
 
 ## Regras
 
-- A consulta só funciona com a identidade validada (`/validar` + `/codigo`). Ela usa `ValidacaoClienteService.exigirContextoValidado`, a fronteira do Hélio, e o cliente sai sempre da validação, nunca da mensagem.
+- A consulta pelo Telegram usa o cadastro concluído e o vínculo entre a conta que compartilhou o telefone, o cliente, a conversa e a empresa. O número digitado na conversa não concede acesso.
 - O repositório filtra por empresa **e** cliente ao mesmo tempo. Outro cliente da mesma empresa, cliente de outra empresa e conversa forjada não veem nada.
 - A tabela só aceita registros fictícios: `demonstracao = TRUE` é obrigatório no banco.
 - A consulta tem quatro resultados, como no contrato proposto pelo Malta:
@@ -15,7 +15,7 @@ O cliente envia `/planos` no Telegram, ou toca no botão do menu, e recebe os pl
 |---|---|
 | `ENCONTRADO` | Lista com nome, tipo, situação, detalhe e vigência (até 20 itens) |
 | `SEM_DADOS` | "Não há plano ou serviço disponível..." e oferece `/atendente` |
-| `VALIDACAO_NECESSARIA` | Orienta `/validar` |
+| `VALIDACAO_NECESSARIA` | Orienta a concluir o cadastro usando o botão para compartilhar o próprio telefone |
 | `INDISPONIVEL` | Mensagem segura com `/atendente`. A falha nunca vira lista vazia e não mostra detalhes técnicos |
 
 ## Arquivos
@@ -52,4 +52,3 @@ $env:TELEGRAM_POLLING_ENABLED = 'false'
 - **Migração V24:** combinar o número com o grupo. Hoje a `main` tem duas migrações V19, e uma delas precisa ser renumerada. Se ela virar V24, esta precisa mudar de número.
 - **Vínculo empresa-cliente:** é garantido pela entidade (a empresa vem do cliente) e pela consulta. A chave composta `(cliente_id, empresa_id)` depende da migração de integridade do Hélio. Ela pode ser adicionada depois que a numeração for resolvida.
 - **Cadastro de planos:** não há tela para cadastrar planos. Os dados de demonstração entram pelo script.
-- **Validação real:** depende do e-mail confiável e do envio de código configurados no ambiente, que são parte existente do projeto.

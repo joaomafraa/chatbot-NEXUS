@@ -9,25 +9,20 @@ import java.util.regex.Pattern;
 /** Organiza os botões e traduz pedidos explícitos para os comandos já existentes. */
 final class NavegacaoTelegram {
     static final List<List<Opcao>> MENU = List.of(
-            List.of(new Opcao("Suporte", "/suporte"), new Opcao("Comercial", "/comercial")),
-            List.of(new Opcao("Abrir chamado", "/chamado"), new Opcao("Falar com atendente", "/atendente")),
-            List.of(new Opcao("Pedir orçamento", "/orcamento"), new Opcao("Pedir demonstração", "/demonstracao")),
-            List.of(new Opcao("Pedir reunião", "/reuniao"), new Opcao("Pedir visita técnica", "/visita")),
+            List.of(new Opcao("Abrir chamado", "/chamado"), new Opcao("Pedir orçamento", "/orcamento")),
             List.of(new Opcao("Minhas solicitações", "/solicitacoes"), new Opcao("Meus planos", "/planos")),
-            List.of(new Opcao("Confirmar identidade", "/validar"), new Opcao("Encerrar conversa", "/encerrar")),
-            List.of(new Opcao("Cancelar pedido", "/cancelar")));
+            List.of(new Opcao("Demonstração", "/demonstracao"), new Opcao("Reunião", "/reuniao")),
+            List.of(new Opcao("Visita técnica", "/visita"), new Opcao("Falar com atendente", "/atendente")));
 
     static final String APRESENTACAO = """
-            Como posso ajudar?
-
-            • Suporte e comercial: tire dúvidas, abra um chamado ou fale com um atendente.
-            • Pedidos: solicite orçamento, demonstração, reunião ou visita técnica.
-            • Consultas: veja suas solicitações com o cadastro do Telegram. A consulta de planos exige confirmação de identidade.
-
-            Escolha um botão ou escreva o que você precisa.
+            Como posso ajudar? Escolha um botão ou escreva o que precisa.
             """.strip();
 
     private static final Map<String, String> PEDIDOS = Map.ofEntries(
+            Map.entry("suporte", "/suporte"), Map.entry("comercial", "/comercial"),
+            Map.entry("pedir demonstracao", "/demonstracao"), Map.entry("pedir reuniao", "/reuniao"),
+            Map.entry("pedir visita tecnica", "/visita"), Map.entry("encerrar conversa", "/encerrar"),
+            Map.entry("cancelar pedido", "/cancelar"),
             Map.entry("abrir um chamado", "/chamado"), Map.entry("abrir chamado de suporte", "/chamado"),
             Map.entry("pedir um orcamento", "/orcamento"), Map.entry("solicitar orcamento", "/orcamento"),
             Map.entry("falar com um atendente", "/atendente"), Map.entry("falar com uma pessoa", "/atendente"),

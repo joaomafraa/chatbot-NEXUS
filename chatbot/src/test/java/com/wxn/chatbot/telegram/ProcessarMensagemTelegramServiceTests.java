@@ -68,7 +68,7 @@ class ProcessarMensagemTelegramServiceTests {
   var m=new MensagemTelegram(15,20,20,"Ana","/menu"); when(i.obterConversa(1L,2L,20,"Ana")).thenReturn(3L); when(r.registrar(1L,2L,m)).thenReturn(true);
   when(f.marcarIncerteza(1,15)).thenReturn(true); when(f.marcarEnviado(1,15)).thenReturn(true);
   assertTrue(new ProcessarMensagemTelegramService(i,r,ia,f,t,mock(TransferenciaTelegramService.class),mock(com.wxn.chatbot.security.ValidacaoClienteService.class),cadastro).processar(1,2,m));
-  verify(t).enviarMensagem(eq(20L),contains("fale com um atendente"),eq(TelegramCliente.Teclado.MENU));
+  verify(t).enviarMensagem(eq(20L),contains("Escolha um botão"),eq(TelegramCliente.Teclado.MENU));
   verifyNoInteractions(cadastro,ia);
  }
  @Test void enviaRespostaESinalizaFalha() {
@@ -88,13 +88,12 @@ class ProcessarMensagemTelegramServiceTests {
   var mensagem=new MensagemTelegram(11,20,20,"Ana","/codigo 123456");
   when(i.obterConversa(1L,2L,20,"Ana")).thenReturn(3L);
   when(r.registrar(eq(1L),eq(2L),any(MensagemTelegram.class))).thenReturn(true);
-  when(validacao.confirmar(1L,3L,"123456")).thenReturn(true);
   when(f.marcarIncerteza(1,11)).thenReturn(true); when(f.marcarEnviado(1,11)).thenReturn(true);
   assertTrue(new ProcessarMensagemTelegramService(i,r,ia,f,t,mock(TransferenciaTelegramService.class),validacao,mock(CadastroTelegramService.class)).processar(1,2,mensagem));
   var captor=org.mockito.ArgumentCaptor.forClass(MensagemTelegram.class);
   verify(r).registrar(eq(1L),eq(2L),captor.capture());
   assertEquals("[codigo de verificacao omitido]",captor.getValue().texto());
-  verifyNoInteractions(ia);
+  verifyNoInteractions(ia, validacao);
  }
  @Test void etapaDeCadastroRespondeComTecladoSemPassarPelaIa() {
   var i=mock(IdentificacaoTelegramService.class); var r=mock(RegistrarMensagemTelegramService.class); var ia=mock(RespostaTelegramService.class); var f=mock(FilaEnvioTelegramService.class); var t=mock(TelegramCliente.class);
@@ -120,7 +119,7 @@ class ProcessarMensagemTelegramServiceTests {
   var i=mock(IdentificacaoTelegramService.class); var r=mock(RegistrarMensagemTelegramService.class); var ia=mock(RespostaTelegramService.class); var f=mock(FilaEnvioTelegramService.class); var t=mock(TelegramCliente.class);
   var cadastro=mock(CadastroTelegramService.class); var planos=mock(ConsultaServicosTelegramService.class);
   var m=new MensagemTelegram(14,20,20,"Ana","/planos"); when(i.obterConversa(1L,2L,20,"Ana")).thenReturn(3L); when(r.registrar(1L,2L,m)).thenReturn(true);
-  when(planos.responder(1L,3L)).thenReturn("Seus planos"); when(f.marcarIncerteza(1,14)).thenReturn(true); when(f.marcarEnviado(1,14)).thenReturn(true);
+  when(planos.responder(1L,3L,20L)).thenReturn("Seus planos"); when(f.marcarIncerteza(1,14)).thenReturn(true); when(f.marcarEnviado(1,14)).thenReturn(true);
   var service=new ProcessarMensagemTelegramService(i,r,ia,f,t,mock(TransferenciaTelegramService.class),mock(com.wxn.chatbot.security.ValidacaoClienteService.class),cadastro,null,null,planos);
   assertTrue(service.processar(1,2,m));
   verify(f).preparar(1L,14L,20L,"Seus planos"); verify(t).enviarMensagem(20,"Seus planos"); verifyNoInteractions(ia,cadastro);

@@ -44,7 +44,7 @@ public class TelegramCliente {
         NENHUM,
         /** Botão que envia o contato da própria conta (request_contact). */
         PEDIR_TELEFONE,
-        /** Menu clicável com comandos e opção de compartilhar contato. */
+        /** Menu clicável de ações recorrentes. */
         MENU,
         OPCOES_PLANOS,
         OPCOES_SUPORTE,
@@ -73,7 +73,6 @@ public class TelegramCliente {
             for (var linha : NavegacaoTelegram.MENU) {
                 linhas.add(linha.stream().map(opcao -> Map.<String, Object>of("text", opcao.rotulo())).toList());
             }
-            linhas.add(List.of(Map.of("text", BOTAO_TELEFONE, "request_contact", true)));
             corpo.put("reply_markup", Map.of("keyboard", linhas,
                     "resize_keyboard", true, "one_time_keyboard", false));
         } else if (teclado == Teclado.REMOVER) {

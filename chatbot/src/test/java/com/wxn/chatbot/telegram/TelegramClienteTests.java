@@ -9,16 +9,25 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class TelegramClienteTests {
-    @Test void menuMostraComandosEContatoSemAlterarOTransporte() {
+    @Test void menuMostraAcoesRecorrentesEPedidosDeAgendamento() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.telegram.org");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("https://api.telegram.org/botfake/sendMessage"))
-              .andExpect(jsonPath("$.reply_markup.keyboard[1][0].text").value("Abrir chamado"))
-              .andExpect(jsonPath("$.reply_markup.keyboard[4][0].text").value("Minhas solicitações"))
-              .andExpect(jsonPath("$.reply_markup.keyboard[7][0].request_contact").value(true))
+              .andExpect(jsonPath("$.reply_markup.keyboard[0][0].text").value("Abrir chamado"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[0][1].text").value("Pedir orçamento"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[1][0].text").value("Minhas solicitações"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[1][1].text").value("Meus planos"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[2][0].text").value("Demonstração"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[2][1].text").value("Reunião"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[3][0].text").value("Visita técnica"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[3][1].text").value("Falar com atendente"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[4]").doesNotExist())
               .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
         new TelegramCliente("fake", builder.build()).enviarMensagem(5, "Menu", TelegramCliente.Teclado.MENU);
         server.verify();
+        assertEquals("/demonstracao", NavegacaoTelegram.comando("Demonstração"));
+        assertEquals("/reuniao", NavegacaoTelegram.comando("Reunião"));
+        assertEquals("/visita", NavegacaoTelegram.comando("Visita técnica"));
     }
     @Test void consultaAtualizacoesSemConfirmarOffset() {
         RestClient.Builder builder = RestClient.builder().baseUrl("https://api.telegram.org");

@@ -45,7 +45,7 @@ flowchart LR
 | --- | --- |
 | 1 — Conversas e IA | Cadastro no Telegram, triagem, respostas com documentos da empresa via Spring AI e Groq, histórico, fontes, resumo e transferência para atendimento humano. O painel permite assumir, responder, concluir e arquivar conversas. [Atendimento humano](docs/atendimento-humano.md) · [Respostas fundamentadas](docs/respostas-fundamentadas.md) |
 | 2 — Consultas e solicitações | Consulta de protocolos e de planos fictícios pelo Telegram, abertura de chamados de suporte, notificação da equipe, pedidos de orçamento e pedidos de demonstração, reunião ou visita. A equipe acompanha as solicitações pelo painel. [Guias de solicitações](docs/solicitacoes-idempotentes-e-pedidos.md) · [Pedido de orçamento](docs/pedido-orcamento.md) |
-| 3 — Identificação e operação | Identificação pelo contato compartilhado, validação por código para consulta de planos, acesso por perfil e empresa, administração de atendentes, registro de leads e vínculo explícito com conversas. [Identificação no Telegram](docs/identificacao-cadastro-telegram.md) · [Leads](docs/leads-atendimento.md) |
+| 3 — Identificação e operação | Identificação pelo contato compartilhado no Telegram, acesso por perfil e empresa, administração de atendentes, registro de leads e vínculo explícito com conversas. [Identificação no Telegram](docs/identificacao-cadastro-telegram.md) · [Leads](docs/leads-atendimento.md) |
 
 Telegram é o canal adotado pelo grupo. Planos e serviços usam dados de demonstração e os leads ficam no próprio NEXUS. A configuração de expediente orienta o encaminhamento humano. A lista de assuntos automáticos ainda precisa ser ligada à decisão de responder ou encaminhar.
 
@@ -78,7 +78,7 @@ Para alterar a home em React, execute `npm ci` e `npm run build` em `chatbot/abe
 
 - **Telegram**. Configure `TELEGRAM_BOT_TOKEN`, `TELEGRAM_EMPRESA_ID` e `TELEGRAM_CHATBOT_ID`. O chatbot deve estar ativo na empresa informada. Ative `TELEGRAM_POLLING_ENABLED=true` em uma instância por token. [Configuração do Telegram](docs/telegram.md)
 - **Groq**. Configure `GROQ_API_KEY` e um `GROQ_MODEL` habilitado na conta. Cadastre documentos na base de conhecimento da empresa para testar respostas e fontes. [Documentos de conhecimento](docs/documentos-conhecimento.md)
-- **Verificação por e-mail**. Configure as variáveis `SMTP_*` e um endereço confiável para testar `/validar` e `/planos`. O comando `/solicitacoes` usa o cadastro concluído e o vínculo com a conta Telegram. [Regras da consulta](docs/consulta-solicitacoes-telegram.md)
+- **Consultas no Telegram**. Os comandos `/solicitacoes` e `/planos` usam o cadastro concluído com o telefone compartilhado pela própria conta. [Regras da consulta](docs/consulta-solicitacoes-telegram.md)
 
 O serviço do Render usa o Dockerfile de `chatbot`, aplica migrações Flyway e verifica `/actuator/health`. Forneça as variáveis e os segredos pelo ambiente de execução. Use o perfil padrão na publicação.
 
@@ -92,7 +92,6 @@ O serviço do Render usa o Dockerfile de `chatbot`, aplica migrações Flyway e 
 | `/chamado` e `/orcamento` | Iniciam um chamado ou pedido de orçamento. |
 | `/demonstracao`, `/reuniao` e `/visita` | Registram pedidos para a equipe analisar. |
 | `/solicitacoes` e `/planos` | Consultam solicitações e planos disponíveis. |
-| `/validar` e `/codigo` | Iniciam e concluem a validação por e-mail. |
 | `/cancelar` e `/encerrar` | Cancelam um pedido em andamento ou encerram a conversa. |
 
 ## Validação da entrega
@@ -109,7 +108,7 @@ A suíte usa H2 e integrações simuladas por padrão. O projeto também possui 
 2. No Telegram, compartilhe o contato, pergunte algo coberto por um documento e confira a fonte no painel.
 3. Peça um atendente, assuma, responda e conclua. Envie nova mensagem para confirmar a volta ao atendimento automático.
 4. Abra um chamado, confira o protocolo no Telegram e a notificação no painel. Teste também orçamento, agendamento e `/solicitacoes`.
-5. Se houver SMTP e e-mail confiável configurados, teste `/validar` e `/planos`.
+5. Com planos de demonstração cadastrados, teste `/planos` na conta do Telegram vinculada ao cliente.
 
 ## Estrutura
 

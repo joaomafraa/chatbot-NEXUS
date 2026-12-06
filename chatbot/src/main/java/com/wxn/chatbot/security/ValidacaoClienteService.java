@@ -85,6 +85,12 @@ public class ValidacaoClienteService {
 
     @Transactional
     public List<Solicitacao> consultarSolicitacoesTelegram(long empresaId, long conversaId, long usuarioId) {
+        var contexto = exigirCadastroTelegram(empresaId, conversaId, usuarioId);
+        return consultarSolicitacoes(contexto);
+    }
+
+    @Transactional
+    public ContextoClienteValidado exigirCadastroTelegram(long empresaId, long conversaId, long usuarioId) {
         Conversa conversa = conversa(empresaId, conversaId);
         var vinculos = em.createNativeQuery("select cliente_id from telegram_contatos where empresa_id = :empresa and conversa_id = :conversa and usuario_id = :usuario and etapa_cadastro = 'CONCLUIDO'")
                 .setParameter("empresa", empresaId).setParameter("conversa", conversaId)
@@ -93,10 +99,7 @@ public class ValidacaoClienteService {
                 || conversa.getCliente().getNumeroTelefone() == null) {
             throw new SecurityException("Cadastro do Telegram incompleto.");
         }
-        return em.createQuery("select t from Ticket t where t.empresa.id = :empresa and t.cliente.id = :cliente order by t.dataAbertura desc, t.id desc", Ticket.class)
-                .setParameter("empresa", empresaId).setParameter("cliente", conversa.getCliente().getId())
-                .setMaxResults(20).getResultList().stream()
-                .map(t -> new Solicitacao(t.getProtocolo(), t.getTipo(), t.getStatus())).toList();
+        return new ContextoClienteValidado(empresaId, conversa.getCliente().getId(), conversaId);
     }
 
     @Transactional
@@ -111,7 +114,10 @@ public class ValidacaoClienteService {
 
     @Transactional
     public List<Solicitacao> consultarSolicitacoes(long empresaId, long conversaId) {
-        ContextoClienteValidado contexto = exigirContextoValidado(empresaId, conversaId);
+        return consultarSolicitacoes(exigirContextoValidado(empresaId, conversaId));
+    }
+
+    private List<Solicitacao> consultarSolicitacoes(ContextoClienteValidado contexto) {
         return em.createQuery("select t from Ticket t where t.empresa.id = :empresa and t.cliente.id = :cliente order by t.dataAbertura desc, t.id desc", Ticket.class)
                 .setParameter("empresa", contexto.empresaId()).setParameter("cliente", contexto.clienteId())
                 .setMaxResults(20).getResultList().stream()

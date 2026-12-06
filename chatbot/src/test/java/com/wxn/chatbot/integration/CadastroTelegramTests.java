@@ -54,7 +54,7 @@ class CadastroTelegramTests {
         assertTrue(enviar("olá!"));
         verify(telegram).enviarMensagem(eq(USUARIO), contains("Como posso ajudar?"));
         assertTrue(enviar("oq voce podee fazer"));
-        verify(telegram).enviarMensagem(eq(USUARIO), contains("abra um chamado"), eq(Teclado.MENU));
+        verify(telegram).enviarMensagem(eq(USUARIO), contains("Escolha um botão"), eq(Teclado.MENU));
         var encerramento = new MensagemTelegram(proximaAtualizacao++, USUARIO, USUARIO, "Ana", "finalizar atendimento");
         assertTrue(processamento.processar(EMPRESA, CHATBOT, encerramento));
         assertFalse(processamento.processar(EMPRESA, CHATBOT, encerramento));

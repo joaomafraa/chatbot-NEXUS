@@ -13,8 +13,8 @@ import com.wxn.chatbot.service.ConsultaServicosContratadosService.Item;
 @Service
 public class ConsultaServicosTelegramService {
 
-    static final String VALIDACAO_NECESSARIA = "Para proteger seus dados, preciso confirmar sua identidade antes de mostrar seus planos e serviços. "
-            + "Toque em /validar e digite os seis números que receber por e-mail.";
+    static final String CADASTRO_NECESSARIO = "Para consultar seus planos, compartilhe o número da sua conta pelo botão "
+            + "«Compartilhar meu telefone» e conclua seu cadastro. Envie /start para continuar.";
     static final String SEM_DADOS = "Não há plano ou serviço disponível para consulta no seu cadastro. Se precisar, use /atendente.";
     static final String INDISPONIVEL = "Não foi possível consultar seus planos e serviços agora. "
             + "Tente novamente mais tarde ou use /atendente para pedir ajuda.";
@@ -28,10 +28,10 @@ public class ConsultaServicosTelegramService {
         this.consulta = consulta;
     }
 
-    public String responder(long empresaId, long conversaId) {
-        var resultado = consulta.consultar(empresaId, conversaId);
+    public String responder(long empresaId, long conversaId, long usuarioId) {
+        var resultado = consulta.consultarTelegram(empresaId, conversaId, usuarioId);
         return switch (resultado.situacao()) {
-            case VALIDACAO_NECESSARIA -> VALIDACAO_NECESSARIA;
+            case VALIDACAO_NECESSARIA -> CADASTRO_NECESSARIO;
             case SEM_DADOS -> SEM_DADOS;
             case INDISPONIVEL -> INDISPONIVEL;
             case ENCONTRADO -> FormatadorRespostaTelegram.formatar(

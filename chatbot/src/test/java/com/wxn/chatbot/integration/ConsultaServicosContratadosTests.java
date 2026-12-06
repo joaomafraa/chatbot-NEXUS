@@ -90,9 +90,7 @@ class ConsultaServicosContratadosTests {
         var resultado = consulta.consultar(EMPRESA, CONVERSA_MARINA);
         assertEquals(Situacao.VALIDACAO_NECESSARIA, resultado.situacao());
         assertTrue(resultado.itens().isEmpty());
-        assertEquals("Para proteger seus dados, preciso confirmar sua identidade antes de mostrar seus planos e serviços. "
-                        + "Toque em /validar e digite os seis números que receber por e-mail.",
-                telegramPlanos.responder(EMPRESA, CONVERSA_MARINA));
+        assertTrue(telegramPlanos.responder(EMPRESA, CONVERSA_MARINA, 123L).contains("Compartilhar meu telefone"));
     }
 
     @Test
@@ -109,9 +107,9 @@ class ConsultaServicosContratadosTests {
 
     @Test
     void telegramApresentaComoDemonstracao() {
-        validar(EMPRESA, CONVERSA_MARINA, "marina@example.test");
+        vincularTelegram(marina, CONVERSA_MARINA, 123L);
 
-        String texto = telegramPlanos.responder(EMPRESA, CONVERSA_MARINA);
+        String texto = telegramPlanos.responder(EMPRESA, CONVERSA_MARINA, 123L);
 
         assertEquals("""
                 Seus planos e serviços (dados de demonstração):
@@ -122,6 +120,11 @@ class ConsultaServicosContratadosTests {
 
                 • Suporte prioritário (serviço) — encerrado
                   Vigência: 10/01/2025 a 31/12/2025""", texto);
+        assertEquals(Situacao.VALIDACAO_NECESSARIA,
+                consulta.consultarTelegram(EMPRESA, CONVERSA_MARINA, 999L).situacao());
+        assertEquals(Situacao.VALIDACAO_NECESSARIA,
+                consulta.consultarTelegram(OUTRA_EMPRESA, CONVERSA_MARINA, 123L).situacao());
+        org.mockito.Mockito.verifyNoInteractions(email);
     }
 
     @Test
@@ -132,7 +135,8 @@ class ConsultaServicosContratadosTests {
 
         assertEquals(Situacao.SEM_DADOS, resultado.situacao());
         assertTrue(resultado.itens().isEmpty());
-        assertTrue(telegramPlanos.responder(EMPRESA, CONVERSA_PAULO).startsWith("Não há plano ou serviço"));
+        vincularTelegram(paulo, CONVERSA_PAULO, 124L);
+        assertTrue(telegramPlanos.responder(EMPRESA, CONVERSA_PAULO, 124L).startsWith("Não há plano ou serviço"));
     }
 
     @Test
@@ -162,6 +166,14 @@ class ConsultaServicosContratadosTests {
                 insert into servicos_contratados (empresa_id, cliente_id, tipo, nome, situacao, inicio, demonstracao)
                 values (?, ?, 'PLANO', 'Real', 'ATIVO', DATE '2026-01-01', FALSE)""")
                 .setParameter(1, EMPRESA).setParameter(2, marina.getId()).executeUpdate());
+    }
+
+    private void vincularTelegram(Cliente cliente, long conversaId, long usuarioId) {
+        em.createNativeQuery("""
+                insert into telegram_contatos (empresa_id, usuario_id, cliente_id, conversa_id, etapa_cadastro)
+                values (?, ?, ?, ?, 'CONCLUIDO')
+                """).setParameter(1, cliente.getEmpresa().getId()).setParameter(2, usuarioId)
+                .setParameter(3, cliente.getId()).setParameter(4, conversaId).executeUpdate();
     }
 
     private Cliente cliente(long id, String telefone, String email, Empresa empresa) {

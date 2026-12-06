@@ -5,7 +5,7 @@ Responsável: Arthur Almeida. Canal atual: Telegram.
 ## O que acontece no chat
 
 1. Na primeira mensagem, o bot pede o telefone com o botão **"Compartilhar meu telefone"** (`request_contact` do Telegram). A IA só responde depois da identificação.
-2. **Número já cadastrado na empresa do bot (HU07.1):** o contato e a conversa passam a apontar para o cliente existente. O bot responde que localizou um cadastro e orienta o uso de `/validar` para dados restritos. Não mostra nome, e-mail nem outros dados do cadastro.
+2. **Número já cadastrado na empresa do bot (HU07.1):** o contato e a conversa passam a apontar para o cliente existente. O bot avisa que localizou o cadastro e oferece `/solicitacoes` e `/planos`, conforme o vínculo da conta no Telegram.
 3. **Número desconhecido (HU07.2):** o bot pede o nome completo e depois a empresa que a pessoa representa (`/pular` se não representar nenhuma). O cadastro é concluído por `IdentificacaoClienteService.identificarOuCadastrar`, que já trata normalização, duplicidade e concorrência.
 4. Depois disso a conversa segue para a IA normalmente.
 

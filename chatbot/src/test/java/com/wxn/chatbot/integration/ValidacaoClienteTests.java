@@ -132,9 +132,8 @@ class ValidacaoClienteTests {
         assertThrows(SecurityException.class, () -> validacao.consultarSolicitacoesTelegram(81001L, 81001L, 778L));
         assertEquals(1, validacao.consultarSolicitacoesTelegram(81001L, 81001L, 777L).size());
         assertTrue(processamento.processar(81001, 81001, new MensagemTelegram(12, 777, 777, "Teste", "/validar")));
-        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        verify(email).enviar(eq("cliente@example.test"), captor.capture());
-        String codigo = captor.getValue();
+        org.mockito.Mockito.verifyNoInteractions(email);
+        String codigo = "654321";
         assertTrue(processamento.processar(81001, 81001, new MensagemTelegram(13, 777, 777, "Teste", "/codigo " + codigo)));
         assertTrue(processamento.processar(81001, 81001, new MensagemTelegram(14, 777, 777, "Teste", "/solicitacoes")));
         verify(telegram).enviarMensagem(eq(777L), contains("VALIDACAO-1"));
