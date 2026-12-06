@@ -6,7 +6,7 @@ Responsável: Arthur Almeida. Canal atual: Telegram.
 
 1. Na primeira mensagem, o bot pede o telefone com o botão **"Compartilhar meu telefone"** (`request_contact` do Telegram). A IA só responde depois da identificação.
 2. **Número já cadastrado na empresa do bot (HU07.1):** o contato e a conversa passam a apontar para o cliente existente. O bot avisa que localizou o cadastro e oferece `/solicitacoes` e `/planos`, conforme o vínculo da conta no Telegram.
-3. **Número desconhecido (HU07.2):** o bot pede o nome completo e depois a empresa que a pessoa representa (`/pular` se não representar nenhuma). O cadastro é concluído por `IdentificacaoClienteService.identificarOuCadastrar`, que já trata normalização, duplicidade e concorrência.
+3. **Número desconhecido (HU07.2):** o bot pede o nome completo e depois a empresa que a pessoa representa (`/pular` se não representar nenhuma). O telefone é gravado no cadastro provisório da conversa. Se outro cadastro da mesma empresa registrar o número nesse intervalo, o bot reaproveita o cadastro encontrado.
 4. Depois disso a conversa segue para a IA normalmente.
 
 Os comandos `/atendente`, `/validar`, `/codigo` e `/solicitacoes` continuam funcionando em qualquer etapa. Enquanto a conversa estiver com atendente, o bot não pede telefone. A identificação recomeça quando a conversa volta ao atendimento automático.
@@ -43,7 +43,7 @@ Para rodar, na pasta `chatbot`: `.\mvnw.cmd test` (Windows) ou `./mvnw test`.
 
 - **Migração V15:** confira com o grupo antes do merge se ninguém mais usou o número 15.
 - **Contatos antigos:** os que ainda não têm telefone passam a receber o pedido de telefone na próxima mensagem. Os que já têm telefone ficam como `CONCLUIDO`.
-- **Cliente provisório:** o cliente criado sem telefone no primeiro contato continua no banco depois da identificação. Conversas encerradas antes dela continuam ligadas a ele. Não há limpeza automática.
+- **Cliente provisório:** ao vincular um cadastro existente, o bot remove o provisório se ele estiver sem outros vínculos. Conversas anteriores já encerradas e outros registros vinculados preservam o cliente provisório.
 - **Formato do telefone:** a busca usa o formato internacional (`+5581...`). Um cliente cadastrado no painel em formato local (`81...`) não é encontrado pelo Telegram. Nesse caso, a pessoa segue pelo fluxo de cadastro novo.
 - **Mensagens:** são somente texto. O e-mail não é pedido no chat, porque o e-mail usado na validação vem de processo confiável (HU07.3).
 - **Leads:** o interesse ou serviço procurado não é registrado como lead aqui. Isso é a HU09.1 (Gabriel Mendes).

@@ -152,6 +152,7 @@ class CadastroTelegramTests {
     @Test
     void numeroConhecidoLigaContatoEConversaAoCadastroExistente() {
         enviar("Oi");
+        long provisorio = clienteDaConversa().getId();
         assertTrue(enviarContato(TELEFONE_CONHECIDO));
 
         verify(telegram).enviarMensagem(eq(USUARIO), contains("Localizei um cadastro"), eq(Teclado.REMOVER));
@@ -161,6 +162,7 @@ class CadastroTelegramTests {
         assertEquals("CONCLUIDO", etapa());
         assertEquals(82001L, numero("select cliente_id from telegram_contatos where empresa_id = 82001 and usuario_id = 888"));
         assertEquals(1L, numero("select count(*) from clientes where numero_telefone = '" + TELEFONE_CONHECIDO + "'"));
+        assertNull(em.find(Cliente.class, provisorio));
 
         // Identificado: a conversa segue para a IA.
         assertTrue(enviar("Qual é o horário de atendimento?"));
@@ -168,8 +170,9 @@ class CadastroTelegramTests {
     }
 
     @Test
-    void numeroDesconhecidoColetaNomeEEmpresaECadastraPeloServico() {
+    void numeroDesconhecidoCompletaOProprioCadastroProvisorio() {
         enviar("Olá, quero conhecer os serviços");
+        long provisorio = clienteDaConversa().getId();
         enviarContato("+5581955550003");
         verify(telegram).enviarMensagem(eq(USUARIO), contains("Como posso chamar você?"), eq(Teclado.REMOVER));
         assertEquals("AGUARDANDO_NOME", etapa());
@@ -185,6 +188,7 @@ class CadastroTelegramTests {
         enviar("Empresa Beta");
         verify(telegram).enviarMensagem(eq(USUARIO), contains("Obrigado, Ana Souza! Seu cadastro foi concluído"), eq(Teclado.MENU));
         Cliente cliente = clienteDaConversa();
+        assertEquals(provisorio, cliente.getId());
         assertEquals("+5581955550003", cliente.getNumeroTelefone());
         assertEquals("Ana Souza", cliente.getNome());
         assertEquals("Empresa Beta", cliente.getEmpresaInformada());
@@ -193,6 +197,21 @@ class CadastroTelegramTests {
         assertEquals("CONCLUIDO", etapa());
         assertNull(em.createNativeQuery("select telefone_informado from telegram_contatos where usuario_id = 888").getSingleResult());
         verifyNoInteractions(respostas);
+    }
+
+    @Test
+    void cadastroConhecidoPreservaProvisorioQueAindaTemHistorico() {
+        enviar("Oi");
+        var provisorio = clienteDaConversa();
+        var conversaAnterior = conversa();
+        conversaAnterior.encerrar();
+        em.flush();
+
+        assertTrue(enviarContato(TELEFONE_CONHECIDO));
+
+        assertEquals(82001L, clienteDaConversa().getId());
+        assertEquals(provisorio.getId(), conversaAnterior.getCliente().getId());
+        assertNotNull(em.find(Cliente.class, provisorio.getId()));
     }
 
     @Test

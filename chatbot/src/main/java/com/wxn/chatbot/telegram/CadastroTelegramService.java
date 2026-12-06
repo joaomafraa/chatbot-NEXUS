@@ -30,7 +30,7 @@ import jakarta.persistence.EntityManager;
  * AGUARDANDO_TELEFONE -> numero conhecido na empresa: liga o contato e a conversa ao cliente -> CONCLUIDO
  *                     -> numero desconhecido: guarda o numero e pede o nome -> AGUARDANDO_NOME
  * AGUARDANDO_NOME     -> nome valido -> AGUARDANDO_EMPRESA
- * AGUARDANDO_EMPRESA  -> empresa ou /pular -> cadastro pelo IdentificacaoClienteService -> CONCLUIDO
+ * AGUARDANDO_EMPRESA  -> empresa ou /pular -> completa o cadastro provisório -> CONCLUIDO
  *
  * A resposta de cada etapa e gravada no historico e preparada na fila de envio na mesma
  * transacao da mudanca de etapa: se o processamento for repetido, o ProcessarMensagemTelegramService
@@ -43,6 +43,7 @@ public class CadastroTelegramService {
 
     /** Texto ja gravado no historico e preparado na fila; falta apenas enviar. */
     public record Resposta(String texto, Teclado teclado) { }
+    private record CadastroPendente(Etapa etapa, String telefone) { }
 
     static final String PEDIR_TELEFONE = "Olá! Para localizar seu cadastro, toque em \"" + TelegramCliente.BOTAO_TELEFONE
             + "\" abaixo. Usamos o número só para identificar seu atendimento.\n\n"
@@ -84,36 +85,26 @@ public class CadastroTelegramService {
      */
     public Optional<Resposta> atender(long empresaId, long conversaId, MensagemTelegram mensagem) {
         if (mensagem == null) throw new IllegalArgumentException("Mensagem obrigatória.");
-        Etapa etapa = transacao.execute(s -> {
-            Etapa atual = etapaAtual(empresaId, mensagem.usuarioId(), false);
-            if (atual == Etapa.CONCLUIDO) return atual;
-            boolean automatica = conversas.existsByIdAndEmpresaIdAndStatus(
-                    conversaId, empresaId, Conversa.Status.EM_ATENDIMENTO_AUTOMATICO);
-            return automatica ? atual : Etapa.CONCLUIDO;
-        });
-        if (etapa == Etapa.CONCLUIDO) return Optional.empty();
-
-        // O cadastro pelo servico existente roda na propria transacao (trata duplicidade e
-        // concorrencia). Se a etapa seguinte falhar, a repeticao devolve o mesmo cliente.
-        ClienteIdentificado cadastrado = null;
-        if (etapa == Etapa.AGUARDANDO_EMPRESA && respostaEmpresaValida(mensagem.texto())) {
-            cadastrado = transacao.execute(s -> cadastrar(empresaId, mensagem.usuarioId()));
+        try {
+            return Optional.ofNullable(transacao.execute(s -> aplicarEtapa(empresaId, conversaId, mensagem)));
+        } catch (IdentificacaoClienteService.ClienteDuplicadoException concorrente) {
+            // Outro cadastro gravou este telefone primeiro. Retoma com a transação anterior revertida.
+            return Optional.ofNullable(transacao.execute(s -> aplicarEtapa(empresaId, conversaId, mensagem)));
         }
-        ClienteIdentificado finalizado = cadastrado;
-        return Optional.ofNullable(transacao.execute(s -> aplicarEtapa(empresaId, conversaId, mensagem, finalizado)));
     }
 
-    private Resposta aplicarEtapa(long empresaId, long conversaId, MensagemTelegram mensagem, ClienteIdentificado cadastrado) {
-        Etapa etapa = etapaAtual(empresaId, mensagem.usuarioId(), true);
-        if (etapa == Etapa.CONCLUIDO) return null;
+    private Resposta aplicarEtapa(long empresaId, long conversaId, MensagemTelegram mensagem) {
+        if (buscarCadastro(empresaId, conversaId, mensagem.usuarioId(), false).etapa() == Etapa.CONCLUIDO) return null;
         Conversa conversa = conversas.buscarParaAtualizar(conversaId, empresaId)
                 .orElseThrow(() -> new IllegalArgumentException("Conversa não encontrada."));
         if (conversa.getStatus() != Conversa.Status.EM_ATENDIMENTO_AUTOMATICO) return null;
+        CadastroPendente cadastro = buscarCadastro(empresaId, conversaId, mensagem.usuarioId(), true);
+        if (cadastro.etapa() == Etapa.CONCLUIDO) return null;
 
-        Resposta resposta = switch (etapa) {
+        Resposta resposta = switch (cadastro.etapa()) {
             case AGUARDANDO_TELEFONE -> receberTelefone(empresaId, conversa, mensagem);
             case AGUARDANDO_NOME -> receberNome(empresaId, conversa, mensagem);
-            case AGUARDANDO_EMPRESA -> receberEmpresa(empresaId, conversa, mensagem, cadastrado);
+            case AGUARDANDO_EMPRESA -> receberEmpresa(empresaId, conversa, mensagem, cadastro.telefone());
             case CONCLUIDO -> null;
         };
         long proximoId = Math.addExact(conversa.getMensagens().stream().mapToLong(Mensagem::getId).max().orElse(0), 1);
@@ -153,49 +144,58 @@ public class CadastroTelegramService {
                 + "! Se estiver falando em nome de uma empresa, informe o nome dela. Essa etapa é opcional: use /pular para continuar.", Teclado.NENHUM);
     }
 
-    private Resposta receberEmpresa(long empresaId, Conversa conversa, MensagemTelegram mensagem, ClienteIdentificado cadastrado) {
-        if (cadastrado == null) return new Resposta(EMPRESA_INVALIDA, Teclado.NENHUM);
-        Cliente cliente = em.find(Cliente.class, cadastrado.id());
+    private Resposta receberEmpresa(long empresaId, Conversa conversa, MensagemTelegram mensagem, String telefone) {
+        if (!respostaEmpresaValida(mensagem.texto())) return new Resposta(EMPRESA_INVALIDA, Teclado.NENHUM);
+        if (telefone == null) throw new IllegalStateException("Cadastro incompleto.");
+        ClienteIdentificado cadastrado = identificacao.identificar(empresaId, telefone)
+                .orElseGet(() -> identificacao.completarCadastroProvisorio(conversa.getCliente(), telefone));
+        Cliente cliente = vincular(empresaId, mensagem.usuarioId(), conversa, cadastrado.id());
         String empresaInformada = mensagem.texto().strip();
         // Declaracao do interessado; nao cria vinculo com outro ambiente (Cliente.informarEmpresa).
         if (!empresaInformada.equalsIgnoreCase("/pular") && cliente.getEmpresaInformada() == null) {
             cliente.informarEmpresa(empresaInformada);
         }
-        vincular(empresaId, mensagem.usuarioId(), conversa, cliente.getId());
         if (!cadastrado.cadastradoAgora()) return new Resposta(CADASTRO_LOCALIZADO, Teclado.NENHUM);
         return new Resposta("Obrigado, " + cliente.getNome() + "! Seu cadastro foi concluído.\n\n"
                 + "Escreva sua dúvida ou escolha uma opção no teclado.", Teclado.MENU);
     }
 
-    // Finaliza pelo servico existente: nome do cliente provisorio + telefone compartilhado.
-    private ClienteIdentificado cadastrar(long empresaId, long usuarioId) {
-        List<?> linhas = em.createNativeQuery("select c.telefone_informado, cl.nome from telegram_contatos c"
-                + " join clientes cl on cl.id = c.cliente_id where c.empresa_id = :empresa and c.usuario_id = :usuario")
-                .setParameter("empresa", empresaId).setParameter("usuario", usuarioId).getResultList();
-        if (linhas.isEmpty()) throw new IllegalStateException("Contato do Telegram não encontrado.");
-        Object[] linha = (Object[]) linhas.get(0);
-        String telefone = (String) linha[0];
-        String nome = (String) linha[1];
-        if (telefone == null || nome == null) throw new IllegalStateException("Cadastro incompleto.");
-        return identificacao.identificarOuCadastrar(empresaId, telefone, nome, null);
-    }
-
-    private void vincular(long empresaId, long usuarioId, Conversa conversa, Long clienteId) {
+    private Cliente vincular(long empresaId, long usuarioId, Conversa conversa, Long clienteId) {
+        Cliente provisorio = conversa.getCliente();
         Cliente cliente = em.find(Cliente.class, clienteId);
         conversa.identificarCliente(cliente);
         em.createNativeQuery("update telegram_contatos set cliente_id = :cliente, telefone_informado = null,"
                 + " etapa_cadastro = 'CONCLUIDO' where empresa_id = :empresa and usuario_id = :usuario")
                 .setParameter("cliente", clienteId).setParameter("empresa", empresaId)
                 .setParameter("usuario", usuarioId).executeUpdate();
+        if (!provisorio.getId().equals(clienteId)) {
+            em.flush();
+            int removidos = em.createNativeQuery("""
+                    delete from clientes where id = :id and empresa_id = :empresa
+                      and numero_telefone is null and email is null and empresa_informada is null
+                      and not exists (select 1 from conversas where cliente_id = :id)
+                      and not exists (select 1 from telegram_contatos where cliente_id = :id)
+                      and not exists (select 1 from tickets where cliente_id = :id)
+                      and not exists (select 1 from emails_confiaveis_cliente where cliente_id = :id)
+                      and not exists (select 1 from desafios_cliente where cliente_id = :id)
+                      and not exists (select 1 from servicos_contratados where cliente_id = :id)
+                    """).setParameter("id", provisorio.getId()).setParameter("empresa", empresaId).executeUpdate();
+            if (removidos > 0) em.detach(provisorio);
+        }
+        return cliente;
     }
 
-    private Etapa etapaAtual(long empresaId, long usuarioId, boolean bloquear) {
-        String sql = "select etapa_cadastro from telegram_contatos where empresa_id = :empresa and usuario_id = :usuario"
-                + (bloquear ? " for update" : "");
-        List<?> linhas = em.createNativeQuery(sql).setParameter("empresa", empresaId)
-                .setParameter("usuario", usuarioId).getResultList();
+    private CadastroPendente buscarCadastro(long empresaId, long conversaId, long usuarioId, boolean bloquear) {
+        String consulta = """
+                select etapa_cadastro, telefone_informado from telegram_contatos
+                where empresa_id = :empresa and usuario_id = :usuario and conversa_id = :conversa
+                """;
+        List<?> linhas = em.createNativeQuery(bloquear ? consulta + "for update" : consulta)
+                .setParameter("empresa", empresaId).setParameter("usuario", usuarioId)
+                .setParameter("conversa", conversaId).getResultList();
         if (linhas.isEmpty()) throw new IllegalStateException("Contato do Telegram não encontrado.");
-        return Etapa.valueOf((String) linhas.get(0));
+        Object[] linha = (Object[]) linhas.getFirst();
+        return new CadastroPendente(Etapa.valueOf((String) linha[0]), (String) linha[1]);
     }
 
     private void atualizarEtapa(long empresaId, long usuarioId, Etapa etapa) {

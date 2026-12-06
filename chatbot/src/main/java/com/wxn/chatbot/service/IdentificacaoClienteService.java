@@ -105,6 +105,19 @@ public class IdentificacaoClienteService {
         }
         cliente.vincularEmpresa(empresa);
 
+        return salvarCadastro(cliente);
+    }
+
+    @Transactional
+    public ClienteIdentificado completarCadastroProvisorio(Cliente cliente, String telefone) {
+        if (cliente.getNumeroTelefone() != null) {
+            throw new IllegalStateException("O cadastro já tem um telefone.");
+        }
+        cliente.atualizarTelefone(telefone);
+        return salvarCadastro(cliente);
+    }
+
+    private ClienteIdentificado salvarCadastro(Cliente cliente) {
         try {
             return ClienteIdentificado.de(clientes.saveAndFlush(cliente), true);
         } catch (DataIntegrityViolationException e) {
