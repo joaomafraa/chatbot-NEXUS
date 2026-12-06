@@ -81,9 +81,14 @@ async function atualizarNotificacoes() {
 function marcarLida(id) { leituras[id] = notificacoes.get(id) || 0; try { if(chaveLeituras) localStorage.setItem(chaveLeituras, JSON.stringify(leituras)); } catch {} }
 concluirConversa.addEventListener('click', async () => {
  if (!conversaAtual) return;
- if (!window.confirm('Concluir este atendimento? Uma nova mensagem iniciará outro atendimento automático. O status da solicitação não será alterado.')) return;
+ const id = conversaAtual.id;
+ if (!await window.confirmacaoPainel({
+   titulo: 'Concluir atendimento',
+   mensagem: 'Uma nova mensagem iniciará outro atendimento automático. A solicitação continuará disponível na aba Solicitações.',
+   rotulo: 'Concluir'
+ })) return;
  concluirConversa.disabled = true;
- try { await postSeguro(`/api/conversas/${conversaAtual.id}/concluir`, {}); informar('Atendimento concluído.'); selecionarAba('meus'); }
+ try { await postSeguro(`/api/conversas/${id}/concluir`, {}); informar('Atendimento concluído.'); selecionarAba('meus'); }
  catch(e) { informar(e.message, true); } finally { concluirConversa.disabled = false; }
 });
 setInterval(atualizarNotificacoes, 10000);
@@ -98,7 +103,16 @@ function controlesConversa() {
 async function postSeguro(url, corpo, metodo = 'POST') {
  const csrf = await consultar('/csrf-token');
  const resposta = await fetch(url,{method:metodo,headers:{'Content-Type':'application/json',[csrf.headerName]:csrf.token},body:JSON.stringify(corpo)});
- if (!resposta.ok) throw new Error(resposta.status === 503 ? 'Envio sem confirmação. Confira antes de enviar novamente.' : 'Não foi possível concluir. Verifique suas permissões e tente novamente.');
+ if (resposta.ok) return;
+ const dados = await resposta.json().catch(() => ({}));
+ const mensagens = {
+   401: 'Sua sessão expirou. Entre novamente.',
+   403: 'Sua conta não tem permissão para essa ação ou a sessão precisa ser atualizada.',
+   404: 'Conversa não encontrada. Atualize o histórico.',
+   409: 'O estado da conversa não permite essa ação. Atualize o histórico.',
+   503: 'Envio sem confirmação. Confira antes de enviar novamente.'
+ };
+ throw new Error(dados.mensagem || dados.erro || mensagens[resposta.status] || `Não foi possível concluir (erro ${resposta.status}).`);
 }
 assumirConversa.addEventListener('click', async () => {
  if (!conversaAtual) return; assumirConversa.disabled=true;
@@ -152,8 +166,14 @@ function criarItem(conversa) {
   lixeira.title = lixeira.getAttribute('aria-label');
   lixeira.innerHTML = abaAtual === 'arquivo' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16v13H4zM3 4h18v3H3zM9 12h6"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   lixeira.addEventListener('click', async () => {
+    const restaurar = abaAtual === 'arquivo';
+    if (!restaurar && !await window.confirmacaoPainel({
+      titulo: 'Arquivar conversa',
+      mensagem: `A conversa de ${nome} ficará na aba Arquivadas, onde você pode restaurá-la.`,
+      rotulo: 'Arquivar'
+    })) return;
     lixeira.disabled = true;
-    try { const restaurar = abaAtual === 'arquivo'; await postSeguro(`/api/arquivo-conversas/${conversa.id}`, {}, restaurar ? 'DELETE' : 'POST'); await carregar(null); informar(restaurar ? 'Conversa restaurada.' : 'Conversa arquivada.'); }
+    try { await postSeguro(`/api/arquivo-conversas/${conversa.id}`, {}, restaurar ? 'DELETE' : 'POST'); await carregar(null); informar(restaurar ? 'Conversa restaurada.' : 'Conversa arquivada.'); }
     catch (erro) { informar(erro.message, true); lixeira.disabled = false; }
   });
   linha.append(botao, lixeira);
@@ -234,7 +254,11 @@ async function abrir(conversa) {
           for (const [rotulo, acao] of [['Confirmar que chegou', 'confirmar'], ['Reenviar mensagem', 'reenviar']]) {
             const botao = elemento('button', rotulo, 'button secondary'); botao.type = 'button';
             botao.addEventListener('click', async () => {
-              if (acao === 'reenviar' && !window.confirm('A mensagem pode já ter chegado. Você verificou que ela não chegou e deseja reenviar?')) return;
+              if (acao === 'reenviar' && !await window.confirmacaoPainel({
+                titulo: 'Reenviar mensagem',
+                mensagem: 'Confira no Telegram se a mensagem chegou antes de reenviar.',
+                rotulo: 'Reenviar'
+              })) return;
               botao.disabled = true;
               try { await postSeguro(`/api/conversas/${conversa.id}/envios/${mensagem.id}/${acao}`, {}); await abrir(conversa); }
               catch (erro) { informar('Não foi possível concluir a revisão. Confira a entrega antes de tentar novamente.', true); botao.disabled = false; }

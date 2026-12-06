@@ -91,9 +91,25 @@ public class ExclusoesPainelController {
         bloquear("conversas", id, empresa);
         if (banco.queryForList("""
                 select c.id from conversas c join conversas_arquivadas a on a.conversa_id = c.id
-                where c.id = ? and c.status = 'ENCERRADA' and a.atendente_id = ?
+                where c.id = ? and a.atendente_id = ?
                 """, id, administrador.getId()).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Encerre e arquive a conversa antes de excluir.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Arquive a conversa antes de excluir.");
+        }
+        if (banco.queryForList("""
+                select c.id from conversas c
+                join clientes cl on cl.id = c.cliente_id join chatbots b on b.id = c.chatbot_id
+                where c.id = ? and (
+                    c.status = 'ENCERRADA'
+                    or (
+                        ((c.id = 900000001 and cl.email = 'marina.exemplo@example.com' and b.nome = 'Assistente de exemplo')
+                         or (c.id between 900000010 and 900000013 and cl.email like '%.demo@example.com'
+                             and b.nome = concat('Assistente de demonstracao ', cast(c.id as varchar))))
+                        and not exists (select 1 from telegram_contatos t where t.conversa_id = c.id)
+                        and not exists (select 1 from telegram_atualizacoes a where a.conversa_id = c.id)
+                        and not exists (select 1 from telegram_envios_atendente e where e.conversa_id = c.id)
+                    ))
+                """, id).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Encerre o atendimento antes de excluir a conversa.");
         }
         verificarSemVinculo("select id from tickets where conversa_origem_id = ?", id,
                 "Exclua primeiro as solicitações associadas à conversa.");

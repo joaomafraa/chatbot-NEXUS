@@ -243,7 +243,11 @@
       campoMensagem.focus();
       return;
     }
-    if (!dados.horarios.length && !confirm('Nenhum dia marcado: a equipe humana ficará sempre fora do expediente. Salvar assim mesmo?')) {
+    if (!dados.horarios.length && !await window.confirmacaoPainel({
+      titulo: 'Salvar sem expediente',
+      mensagem: 'A equipe humana ficará sempre fora do expediente.',
+      rotulo: 'Salvar'
+    })) {
       return;
     }
 

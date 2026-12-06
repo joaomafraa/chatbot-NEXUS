@@ -175,7 +175,12 @@
     remover.addEventListener('click', async () => {
       const exemplo = atendente.id === 1 && atendente.email === 'ana.exemplo@example.com'
         ? ' As conversas de demonstração que ainda estiverem abertas serão encerradas.' : '';
-      if (!confirm(`Remover ${atendente.nome} da equipe? O acesso será desativado e o histórico preservado.${exemplo}`)) return;
+      if (!await window.confirmacaoPainel({
+        titulo: `Remover ${atendente.nome} da equipe`,
+        mensagem: `O acesso será desativado e o histórico preservado.${exemplo}`,
+        rotulo: 'Remover da equipe',
+        perigo: true
+      })) return;
       remover.disabled = true;
       try { await chamarApi(`/api/admin/atendentes/${atendente.id}`, 'DELETE'); await carregarTudo(); mostrarAviso(`${atendente.nome} foi removido da equipe.`); }
       catch (erro) { mostrarAviso(erro.message, true); remover.disabled = false; }
@@ -189,7 +194,11 @@
 
   async function alterarPerfil(atendente, seletor) {
     const novo = seletor.value;
-    if (!confirm(`Mudar o perfil de ${atendente.nome} para ${nomesPerfil[novo]}?`)) {
+    if (!await window.confirmacaoPainel({
+      titulo: 'Alterar perfil',
+      mensagem: `${atendente.nome} passará a usar o perfil ${nomesPerfil[novo]}.`,
+      rotulo: 'Alterar perfil'
+    })) {
       seletor.value = atendente.perfil;
       return;
     }
@@ -211,7 +220,12 @@
     const pergunta = atendente.ativo
       ? `Desativar ${atendente.nome}? A pessoa deixa de conseguir entrar no painel.`
       : `Ativar ${atendente.nome} novamente?`;
-    if (!confirm(pergunta)) return;
+    if (!await window.confirmacaoPainel({
+      titulo: atendente.ativo ? 'Desativar acesso' : 'Ativar acesso',
+      mensagem: pergunta,
+      rotulo: atendente.ativo ? 'Desativar' : 'Ativar',
+      perigo: atendente.ativo
+    })) return;
 
     botaoClicado.disabled = true;
     try {

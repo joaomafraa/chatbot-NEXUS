@@ -1,6 +1,27 @@
 (() => {
   const base = '/api/admin/exclusoes';
   const acesso = fetch(base, { cache: 'no-store' }).then(resposta => resposta.ok).catch(() => false);
+  const dialogo = document.querySelector('#confirmacao-painel');
+  const tituloDialogo = document.querySelector('#titulo-confirmacao');
+  const textoDialogo = document.querySelector('#texto-confirmacao');
+  const aceitar = document.querySelector('#aceitar-confirmacao');
+
+  function confirmarAcao({ titulo, mensagem, rotulo = 'Confirmar', perigo = false }) {
+    if (dialogo.open) return Promise.resolve(false);
+    const origem = document.activeElement;
+    tituloDialogo.textContent = titulo;
+    textoDialogo.textContent = mensagem;
+    aceitar.textContent = rotulo;
+    aceitar.classList.toggle('perigo', perigo);
+    dialogo.returnValue = '';
+    dialogo.showModal();
+    return new Promise(resolve => {
+      dialogo.addEventListener('close', () => {
+        if (origem?.isConnected) origem.focus();
+        resolve(dialogo.returnValue === 'confirmar');
+      }, { once: true });
+    });
+  }
 
   function botao({ url, rotulo, confirmar, sucesso, erro, pessoal = false }) {
     const acao = document.createElement('button');
@@ -14,7 +35,12 @@
       acesso.then(permitido => { acao.hidden = !permitido; });
     }
     acao.addEventListener('click', async () => {
-      if (!window.confirm(confirmar)) return;
+      if (!await confirmarAcao({
+        titulo: rotulo,
+        mensagem: confirmar,
+        rotulo: pessoal ? 'Remover aviso' : 'Excluir definitivamente',
+        perigo: true
+      })) return;
       acao.disabled = true;
       try {
         const token = await fetch('/csrf-token', { cache: 'no-store' });
@@ -35,5 +61,6 @@
     return acao;
   }
 
+  window.confirmacaoPainel = confirmarAcao;
   window.exclusoesPainel = { acesso, base, botao };
 })();

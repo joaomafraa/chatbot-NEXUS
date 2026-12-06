@@ -188,6 +188,10 @@ class AdministracaoApiTests {
         mvc.perform(delete("/api/admin/exclusoes/conversas/704").with(csrf())).andExpect(status().isConflict());
         mvc.perform(delete("/api/admin/exclusoes/leads/706").with(csrf())).andExpect(status().isNoContent());
         mvc.perform(delete("/api/admin/exclusoes/solicitacoes/705").with(csrf())).andExpect(status().isNoContent());
+        banco.update("update conversas set status = 'AGUARDANDO_ATENDENTE', data_encerramento = null where id = 704");
+        mvc.perform(delete("/api/admin/exclusoes/conversas/704").with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.mensagem").value("Encerre o atendimento antes de excluir a conversa."));
+        banco.update("update conversas set status = 'ENCERRADA', data_encerramento = current_timestamp where id = 704");
         mvc.perform(delete("/api/admin/exclusoes/conversas/704").with(csrf())).andExpect(status().isNoContent());
         assertEquals(1, banco.queryForObject("""
                 select count(*) from telegram_atualizacoes_excluidas where empresa_id = 31 and atualizacao_id = 123
@@ -220,6 +224,27 @@ class AdministracaoApiTests {
         entityManager.flush();
         assertEquals(true, banco.queryForObject("select removido from atendentes where id = 1", Boolean.class));
         assertEquals("ENCERRADA", banco.queryForObject("select status from conversas where id = 900000001", String.class));
+    }
+
+    @Test
+    @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")
+    void conversaDeDemonstracaoArquivadaPodeSerExcluidaMesmoAberta() throws Exception {
+        banco.update("""
+                insert into clientes (id, nome, email, empresa_id, identidade_confirmada)
+                values (851, 'Lucas', 'lucas.demo@example.com', 31, false)
+                """);
+        banco.update("""
+                insert into chatbots (id, nome, empresa_id, mensagem_boas_vindas, ativo)
+                values (852, 'Assistente de demonstracao 900000011', 31, 'Olá', true)
+                """);
+        banco.update("""
+                insert into conversas (id, cliente_id, empresa_id, chatbot_id, status, data_inicio)
+                values (900000011, 851, 31, 852, 'EM_ATENDIMENTO_AUTOMATICO', current_timestamp)
+                """);
+        mvc.perform(delete("/api/admin/exclusoes/conversas/900000011").with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post("/api/arquivo-conversas/900000011").with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/admin/exclusoes/conversas/900000011").with(csrf())).andExpect(status().isNoContent());
+        assertEquals(0, banco.queryForObject("select count(*) from conversas where id = 900000011", Integer.class));
     }
 
     @Test
