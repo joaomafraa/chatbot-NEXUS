@@ -19,6 +19,17 @@ public class RegistrarMensagemTelegramService {
   if (mensagem == null) throw new IllegalArgumentException("Mensagem obrigatória.");
   Long conversaId=identificacao.obterConversa(empresaId,chatbotId,mensagem.usuarioId(),mensagem.nome());
   Conversa conversa=conversas.buscarParaAtualizar(conversaId,empresaId).orElseThrow();
+  return registrar(empresaId, mensagem, conversa);
+ }
+
+ @Transactional
+ public boolean registrarDecisaoEncerramento(Long empresaId, Long conversaId, MensagemTelegram mensagem) {
+  var conversa = conversas.buscarParaAtualizar(conversaId, empresaId);
+  return conversa.filter(c -> c.getStatus() != Conversa.Status.ENCERRADA)
+          .map(c -> registrar(empresaId, mensagem, c)).orElse(false);
+ }
+
+ private boolean registrar(Long empresaId, MensagemTelegram mensagem, Conversa conversa) {
   var existentes=em.createNativeQuery("select atualizacao_id from telegram_atualizacoes where empresa_id = :empresa and atualizacao_id = :id")
     .setParameter("empresa",empresaId).setParameter("id",mensagem.atualizacaoId()).getResultList();
   if(!existentes.isEmpty()) return false;
@@ -26,7 +37,7 @@ public class RegistrarMensagemTelegramService {
   conversa.adicionarMensagem(id,mensagem.texto(),Mensagem.TipoRemetente.CLIENTE);
   em.flush();
   em.createNativeQuery("insert into telegram_atualizacoes (empresa_id, atualizacao_id, conversa_id) values (:empresa,:id,:conversa)")
-    .setParameter("empresa",empresaId).setParameter("id",mensagem.atualizacaoId()).setParameter("conversa",conversaId).executeUpdate();
+    .setParameter("empresa",empresaId).setParameter("id",mensagem.atualizacaoId()).setParameter("conversa",conversa.getId()).executeUpdate();
   return true;
  }
 }

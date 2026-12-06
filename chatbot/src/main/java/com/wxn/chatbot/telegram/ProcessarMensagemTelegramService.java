@@ -103,21 +103,36 @@ public class ProcessarMensagemTelegramService {
         MensagemTelegram dirigida = entrada.equals(original) ? mensagem
                 : new MensagemTelegram(mensagem.atualizacaoId(), mensagem.chatId(), mensagem.usuarioId(),
                         mensagem.nome(), entrada, mensagem.telefone());
-        boolean encerrar = intencao.equals("/encerrar") || intencao.matches(
-                "(?:(?:quero|pode) )?(?:finalizar|encerrar|terminar)(?: (?:o |a |meu |minha )?(?:atendimento|conversa))?");
+        boolean pedirEncerramento = intencao.equals("/encerrar") || intencao.matches(
+                "(?:(?:quero|pode) )?(?:finalizar|encerrar|terminar)(?: (?:o |a |meu |minha )?(?:atendimento|conversa))?"
+                        + "|era so isso");
+        boolean botaoEncerramento = intencao.equals(NavegacaoTelegram.normalizar(NavegacaoTelegram.ENCERRAR_SIM))
+                || intencao.equals(NavegacaoTelegram.normalizar(NavegacaoTelegram.ENCERRAR_NAO));
+        boolean respostaCurta = intencao.equals("sim") || intencao.equals("nao");
         // Uma confirmação já processada não deve reabrir a conversa encerrada ao ser repetida.
-        if (encerrar) {
+        if (pedirEncerramento || botaoEncerramento || respostaCurta) {
             String envioAnterior = executar("consulta_envio", () -> fila.status(empresaId, mensagem.atualizacaoId()));
             if ("ENVIADO".equals(envioAnterior) || "INCERTO".equals(envioAnterior)) return false;
             if (envioAnterior != null) throw new IllegalStateException("Envio pendente requer revisão antes de continuar.");
         }
-        long conversa = executar("identificacao", () -> identificacao.obterConversa(empresaId, chatbotId, mensagem.usuarioId(), mensagem.nome()));
+        Long conversaAberta = botaoEncerramento || respostaCurta
+                ? executar("identificacao", () -> identificacao.buscarConversaAberta(empresaId, chatbotId, mensagem.usuarioId()))
+                : null;
+        boolean decidiuEncerramento = botaoEncerramento || respostaCurta && conversaAberta != null
+                && executar("encerramento", () -> transferencia.encerramentoPendente(empresaId, conversaAberta));
+        boolean confirmouEncerramento = intencao.equals("sim")
+                || intencao.equals(NavegacaoTelegram.normalizar(NavegacaoTelegram.ENCERRAR_SIM));
+        Long conversa = decidiuEncerramento ? conversaAberta : executar("identificacao",
+                () -> identificacao.obterConversa(empresaId, chatbotId, mensagem.usuarioId(), mensagem.nome()));
+        if (conversa == null) return false;
         boolean comandoCodigo = entrada.matches("(?is)^/codigo(?:\\s.*)?$");
         boolean codigo = comandoCodigo || entrada.matches("[0-9]{6}");
         // Codigos nao devem entrar no historico, no painel ou no contexto enviado ao LLM.
         MensagemTelegram registrada = codigo ? new MensagemTelegram(mensagem.atualizacaoId(), mensagem.chatId(),
                 mensagem.usuarioId(), mensagem.nome(), "[codigo de verificacao omitido]") : mensagem;
-        boolean atualizacaoNova = executar("registro", () -> registro.registrar(empresaId, chatbotId, registrada));
+        // A decisão de encerramento é registrada na mesma transação em que produz seu efeito.
+        boolean atualizacaoNova = decidiuEncerramento
+                || executar("registro", () -> registro.registrar(empresaId, chatbotId, registrada));
         String estado = executar("consulta_envio", () -> fila.status(empresaId, mensagem.atualizacaoId()));
         if ("ENVIADO".equals(estado) || "INCERTO".equals(estado)) return false;
         if (estado != null) throw new IllegalStateException("Envio pendente requer revisão antes de continuar.");
@@ -129,10 +144,14 @@ public class ProcessarMensagemTelegramService {
         String texto;
         TelegramCliente.Teclado teclado = TelegramCliente.Teclado.NENHUM;
         boolean preparado = false;
-        if (encerrar) {
-            texto = executar("encerramento", () -> transferencia.finalizar(empresaId, conversa, mensagem));
+        if (pedirEncerramento || decidiuEncerramento) {
+            var encerramento = executar("encerramento", () -> decidiuEncerramento
+                    ? transferencia.decidirEncerramento(empresaId, conversa, mensagem, confirmouEncerramento)
+                    : transferencia.pedirConfirmacaoEncerramento(empresaId, conversa, mensagem));
+            if (encerramento == null) return false;
+            texto = encerramento.texto();
             preparado = true;
-            teclado = TelegramCliente.Teclado.REMOVER;
+            teclado = encerramento.teclado();
         } else if (intencao.equals("/menu")) {
             texto = NavegacaoTelegram.APRESENTACAO;
             teclado = TelegramCliente.Teclado.MENU;

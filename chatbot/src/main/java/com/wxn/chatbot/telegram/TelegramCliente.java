@@ -49,6 +49,7 @@ public class TelegramCliente {
         OPCOES_PLANOS,
         OPCOES_SUPORTE,
         CONFIRMAR_ATENDENTE,
+        CONFIRMAR_ENCERRAMENTO,
         /** Retira o botão anterior da tela do usuário. */
         REMOVER
     }
@@ -82,6 +83,8 @@ public class TelegramCliente {
                 case OPCOES_PLANOS -> List.of(Map.of("text", "Meus planos"), Map.of("text", "Pedir orçamento"));
                 case OPCOES_SUPORTE -> List.of(Map.of("text", "Abrir chamado"));
                 case CONFIRMAR_ATENDENTE -> List.of(Map.of("text", "Falar com atendente"));
+                case CONFIRMAR_ENCERRAMENTO -> List.of(Map.of("text", NavegacaoTelegram.ENCERRAR_SIM),
+                        Map.of("text", NavegacaoTelegram.ENCERRAR_NAO));
                 default -> throw new IllegalArgumentException("Teclado não reconhecido.");
             };
             corpo.put("reply_markup", Map.of("keyboard", List.of(opcoes),

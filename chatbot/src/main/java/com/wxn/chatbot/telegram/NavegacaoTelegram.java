@@ -8,6 +8,9 @@ import java.util.regex.Pattern;
 
 /** Organiza os botões e traduz pedidos explícitos para os comandos já existentes. */
 final class NavegacaoTelegram {
+    static final String ENCERRAR_SIM = "Sim, encerrar";
+    static final String ENCERRAR_NAO = "Continuar atendimento";
+
     static final List<List<Opcao>> MENU = List.of(
             List.of(new Opcao("Abrir chamado", "/chamado"), new Opcao("Pedir orçamento", "/orcamento")),
             List.of(new Opcao("Minhas solicitações", "/solicitacoes"), new Opcao("Meus planos", "/planos")),

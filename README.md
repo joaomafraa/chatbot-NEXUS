@@ -92,7 +92,7 @@ O serviço do Render usa o Dockerfile de `chatbot`, aplica migrações Flyway e 
 | `/chamado` e `/orcamento` | Iniciam um chamado ou pedido de orçamento. |
 | `/demonstracao`, `/reuniao` e `/visita` | Registram pedidos para a equipe analisar. |
 | `/solicitacoes` e `/planos` | Consultam solicitações e planos disponíveis. |
-| `/cancelar` e `/encerrar` | Cancelam um pedido em andamento ou encerram a conversa. |
+| `/cancelar` e `/encerrar` | Cancelam um pedido em andamento ou pedem confirmação para encerrar a conversa. |
 
 ## Validação da entrega
 

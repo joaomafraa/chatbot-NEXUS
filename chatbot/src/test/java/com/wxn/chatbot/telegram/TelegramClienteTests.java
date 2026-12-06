@@ -39,6 +39,18 @@ class TelegramClienteTests {
         assertEquals(1, cliente.buscarAtualizacoes(12).size());
         server.verify();
     }
+
+    @Test void encerramentoOfereceConfirmarOuContinuar() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://api.telegram.org");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("https://api.telegram.org/botfake/sendMessage"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[0][0].text").value("Sim, encerrar"))
+              .andExpect(jsonPath("$.reply_markup.keyboard[0][1].text").value("Continuar atendimento"))
+              .andExpect(jsonPath("$.reply_markup.one_time_keyboard").value(true))
+              .andRespond(withSuccess("{\"ok\":true}", MediaType.APPLICATION_JSON));
+        new TelegramCliente("fake", builder.build()).enviarMensagem(5, "Posso encerrar?", TelegramCliente.Teclado.CONFIRMAR_ENCERRAMENTO);
+        server.verify();
+    }
     @Test void rejeitaOffsetInvalidoEChaveAusente() {
         var cliente = new TelegramCliente("", RestClient.create());
         assertThrows(IllegalArgumentException.class, () -> cliente.buscarAtualizacoes(-1));

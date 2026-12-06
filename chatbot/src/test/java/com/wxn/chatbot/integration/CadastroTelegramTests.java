@@ -58,11 +58,22 @@ class CadastroTelegramTests {
         var encerramento = new MensagemTelegram(proximaAtualizacao++, USUARIO, USUARIO, "Ana", "finalizar atendimento");
         assertTrue(processamento.processar(EMPRESA, CHATBOT, encerramento));
         assertFalse(processamento.processar(EMPRESA, CHATBOT, encerramento));
+        verify(telegram).enviarMensagem(eq(USUARIO), contains("Posso encerrar"), eq(Teclado.CONFIRMAR_ENCERRAMENTO));
+        assertEquals(Conversa.Status.EM_ATENDIMENTO_AUTOMATICO, conversa().getStatus());
+        assertTrue(enviar("Continuar atendimento"));
+        verify(telegram).enviarMensagem(eq(USUARIO), contains("vamos continuar"), eq(Teclado.MENU));
+        assertEquals(Conversa.Status.EM_ATENDIMENTO_AUTOMATICO, conversa().getStatus());
+        assertTrue(enviar("/encerrar"));
+        assertTrue(enviar("sim"));
         verify(telegram).enviarMensagem(eq(USUARIO), contains("Conversa encerrada"), eq(Teclado.REMOVER));
+        assertEquals(Conversa.Status.ENCERRADA, conversa().getStatus());
+        assertFalse(enviar("Sim, encerrar"));
         assertEquals(Conversa.Status.ENCERRADA, conversa().getStatus());
         verify(respostas, never()).gerar(anyLong(), anyLong());
 
         assertTrue(enviar("olá"));
+        assertEquals(Conversa.Status.EM_ATENDIMENTO_AUTOMATICO, conversa().getStatus());
+        assertTrue(enviar("Sim, encerrar"));
         assertEquals(Conversa.Status.EM_ATENDIMENTO_AUTOMATICO, conversa().getStatus());
     }
 

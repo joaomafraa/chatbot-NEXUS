@@ -23,6 +23,17 @@ public class IdentificacaoTelegramService {
         this.conversas = conversas;
     }
 
+    @Transactional(readOnly = true)
+    public Long buscarConversaAberta(Long empresaId, Long chatbotId, long usuarioId) {
+        var resultados = em.createNativeQuery("""
+                select c.id from telegram_contatos t join conversas c on c.id = t.conversa_id
+                where t.empresa_id = :empresa and t.usuario_id = :usuario and c.empresa_id = :empresa
+                  and c.chatbot_id = :chatbot and c.cliente_id = t.cliente_id and c.status <> 'ENCERRADA'
+                """).setParameter("empresa", empresaId).setParameter("usuario", usuarioId)
+                .setParameter("chatbot", chatbotId).getResultList();
+        return resultados.isEmpty() ? null : ((Number) resultados.getFirst()).longValue();
+    }
+
     @Transactional
     public Long obterConversa(Long empresaId, Long chatbotId, long usuarioId, String nome) {
         if (empresaId == null || chatbotId == null || usuarioId <= 0) throw new IllegalArgumentException("Configuração ou usuário inválido.");
