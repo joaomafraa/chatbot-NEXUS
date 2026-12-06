@@ -35,6 +35,7 @@ import com.wxn.chatbot.model.Atendente;
 import com.wxn.chatbot.model.Atendente.PerfilAcesso;
 import com.wxn.chatbot.model.Empresa;
 import com.wxn.chatbot.security.CredencialAtendente;
+import com.wxn.chatbot.telegram.ConsultaServicosTelegramService;
 
 import jakarta.persistence.EntityManager;
 
@@ -53,6 +54,7 @@ class AdministracaoApiTests {
     @Autowired private WebApplicationContext context;
     @Autowired private EntityManager entityManager;
     @Autowired private JdbcTemplate banco;
+    @Autowired private ConsultaServicosTelegramService planosTelegram;
 
     private MockMvc mvc;
 
@@ -93,6 +95,8 @@ class AdministracaoApiTests {
     void atendenteComumNaoEntraNaAdministracao() throws Exception {
         mvc.perform(get("/api/admin/atendentes")).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/responsaveis-notificacao")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/clientes/701/planos")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/clientes/701/planos").with(csrf())).andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/atendentes").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Novo\",\"email\":\"novo@empresa-a.example\",\"perfil\":\"ATENDENTE\"}"))
@@ -155,6 +159,52 @@ class AdministracaoApiTests {
     }
 
     // ---------- Atendentes ----------
+
+    @Test
+    @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")
+    void cadastraPlanoDoClienteDaEmpresaEExibeNoTelegram() throws Exception {
+        banco.update("""
+                insert into clientes (id, nome, empresa_id, numero_telefone, identidade_confirmada)
+                values (701, 'Cliente A', 31, '+5581999991111', false),
+                       (702, 'Cliente B', 32, '+5581999992222', false),
+                       (703, 'Cliente provisório', 31, null, false)
+                """);
+        banco.update("""
+                insert into chatbots (id, nome, empresa_id, mensagem_boas_vindas, ativo)
+                values (704, 'Assistente', 31, 'Olá', true)
+                """);
+        banco.update("""
+                insert into conversas (id, cliente_id, empresa_id, chatbot_id, status, data_inicio)
+                values (705, 701, 31, 704, 'EM_ATENDIMENTO_AUTOMATICO', current_timestamp)
+                """);
+        banco.update("""
+                insert into telegram_contatos (empresa_id, usuario_id, cliente_id, conversa_id, etapa_cadastro)
+                values (31, 123, 701, 705, 'CONCLUIDO')
+                """);
+        String corpo = """
+                {"tipo":"PLANO","nome":"Plano Empresarial","situacao":"ATIVO","inicio":"2026-12-06"}
+                """;
+        mvc.perform(post("/api/admin/clientes/702/planos").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/admin/clientes/703/planos").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/admin/clientes/701/planos").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"tipo":"PLANO","nome":"Plano Empresarial","situacao":"ATIVO",
+                                 "inicio":"2026-12-06","fim":"2026-12-05"}
+                                """))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/admin/clientes/701/planos").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Plano Empresarial"));
+        mvc.perform(get("/api/admin/clientes/701/planos"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+        assertTrue(planosTelegram.responder(31, 705, 123).contains("Plano Empresarial"));
+        assertTrue(planosTelegram.responder(31, 705, 124).contains("Compartilhar meu telefone"));
+    }
 
     @Test
     @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")

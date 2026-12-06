@@ -23,7 +23,12 @@ public class ConsultaServicosContratadosService {
     public enum Situacao { ENCONTRADO, SEM_DADOS, VALIDACAO_NECESSARIA, INDISPONIVEL }
 
     public record Item(ServicoContratado.Tipo tipo, String nome, String detalhe, ServicoContratado.Situacao situacao,
-            LocalDate inicio, LocalDate fim) { }
+            LocalDate inicio, LocalDate fim) {
+        public static Item de(ServicoContratado servico) {
+            return new Item(servico.getTipo(), servico.getNome(), servico.getDetalhe(), servico.getSituacao(),
+                    servico.getInicio(), servico.getFim());
+        }
+    }
 
     public record Resultado(Situacao situacao, List<Item> itens) {
         public Resultado {
@@ -72,7 +77,7 @@ public class ConsultaServicosContratadosService {
         }
         if (encontrados.isEmpty()) return Resultado.vazio(Situacao.SEM_DADOS);
         return new Resultado(Situacao.ENCONTRADO, encontrados.stream().limit(MAXIMO_ITENS)
-                .map(s -> new Item(s.getTipo(), s.getNome(), s.getDetalhe(), s.getSituacao(), s.getInicio(), s.getFim()))
+                .map(Item::de)
                 .toList());
     }
 }

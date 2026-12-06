@@ -242,6 +242,14 @@ button:not(:disabled):is(:active,[aria-pressed="true"],[aria-selected="true"],.a
 .lead-form small { color:var(--muted); }
 .lead-form .filter-field, .lead-form .filter-field input, .lead-form .filter-field select, .lead-form textarea, .lead-form small { font-size:14px; }
 .lead-form .button { justify-self:start; min-height:44px; }
+.planos-cliente { background:var(--surface); }
+.planos-cabecalho { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 16px; }
+.planos-cabecalho p { margin-top:4px; color:var(--muted); overflow-wrap:anywhere; }
+.planos-form { border:0; padding:0; margin-inline:0; min-inline-size:0; }
+.planos-lista-titulo { margin-top:18px; }
+.planos-lista { display:grid; gap:8px; padding:0; margin:8px 0 0; list-style:none; }
+.planos-lista li { padding:10px 12px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
+.planos-lista li p { margin-top:4px; color:var(--muted); }
 @media (max-width:700px) { .lead-form { grid-template-columns:1fr; } .lead-form .lead-necessidade { grid-column:auto; } }
 .leads-toolbar .search-field { flex:1; margin:0; }
 .leads-list { display:grid; gap:12px; margin-top:20px; }

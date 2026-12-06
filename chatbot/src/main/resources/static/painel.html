@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/tema.js?v=8"></script>
-  <link rel="stylesheet" href="/painel.css?v=18">
+  <link rel="stylesheet" href="/painel.css?v=19">
 </head>
 <body>
   <a class="skip-link" href="#conversas">Ir para a lista de conversas</a>
@@ -176,6 +176,30 @@
           <h2 id="titulo-clientes">Clientes cadastrados</h2>
           <label class="search-field"><span class="visually-hidden">Buscar clientes</span><input id="busca-clientes" type="search" placeholder="Buscar por nome, telefone ou e-mail"></label>
           <p id="aviso-clientes" class="system-message" role="status" aria-live="polite"></p>
+          <section id="planos-cliente" class="lead-form-card planos-cliente" aria-labelledby="titulo-planos-cliente" hidden>
+            <header class="planos-cabecalho">
+              <div>
+                <h2 id="titulo-planos-cliente" tabindex="-1">Planos e serviços</h2>
+                <p id="nome-cliente-planos"></p>
+              </div>
+              <button id="fechar-planos-cliente" type="button" class="button secondary">Fechar</button>
+            </header>
+            <form id="form-plano-cliente">
+              <fieldset class="lead-form planos-form">
+                <legend class="visually-hidden">Novo plano ou serviço de demonstração</legend>
+                <label class="filter-field"><span>Tipo</span><select name="tipo"><option value="PLANO">Plano</option><option value="SERVICO">Serviço</option></select></label>
+                <label class="filter-field"><span>Situação</span><select name="situacao"><option value="ATIVO">Ativo</option><option value="SUSPENSO">Suspenso</option><option value="ENCERRADO">Encerrado</option></select></label>
+                <label class="filter-field lead-necessidade"><span>Nome</span><input name="nome" required maxlength="120" placeholder="Ex.: Plano Empresarial"></label>
+                <label class="filter-field"><span>Início da vigência</span><input type="date" name="inicio" required></label>
+                <label class="filter-field"><span>Fim da vigência (opcional)</span><input type="date" name="fim"></label>
+                <label class="filter-field lead-necessidade"><span>Detalhes (opcional)</span><textarea name="detalhe" maxlength="300" rows="2"></textarea></label>
+                <button class="button primary" type="submit">Cadastrar</button>
+              </fieldset>
+            </form>
+            <p id="aviso-planos-cliente" class="system-message" role="status" aria-live="polite"></p>
+            <h3 class="planos-lista-titulo">Cadastros deste cliente</h3>
+            <ul id="lista-planos-cliente" class="planos-lista" aria-live="polite"></ul>
+          </section>
           <div id="lista-clientes" class="leads-list"></div>
         </section>
         <section class="lead-form-card" aria-labelledby="titulo-novo-lead">
@@ -334,7 +358,7 @@
   <script src="/historico.js?v=6" defer></script>
   <script src="/solicitacoes.js?v=4" defer></script>
   <script src="/acoes-solicitacao.js?v=2" defer></script>
-  <script src="/leads.js?v=4" defer></script>
+  <script src="/leads.js?v=5" defer></script>
   <script src="/administracao.js?v=5" defer></script>
   <script src="/documentos.js?v=2" defer></script>
   <script src="/configuracao-atendimento.js?v=2" defer></script>

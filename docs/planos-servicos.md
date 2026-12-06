@@ -31,9 +31,11 @@ O cliente envia `/planos` no Telegram, ou toca no botão do menu, e recebe os pl
 | `db/migration/V24__servicos_contratados.sql` | Tabela nova; não insere dados |
 | `docs/planos-demonstracao.sql` | Dados fictícios, para inserir manualmente em um cliente de teste |
 
-## Dados de demonstração
+## Cadastro pelo painel
 
-A migração não insere nenhum dado. Para demonstrar, rode `docs/planos-demonstracao.sql` em um banco de teste. Antes, troque `:empresa_id` e `:cliente_id` pelos IDs de um cliente de teste combinado com o grupo. O script insere um plano ativo, um serviço ativo e um serviço encerrado. No fim do arquivo há um comando para apagar esses dados.
+Entre como administrador, abra **Clientes e leads** e escolha **Planos e serviços** no cartão do cliente com telefone cadastrado. Preencha o tipo, o nome, a situação e o início da vigência. Os campos de fim da vigência e detalhes são opcionais. Após cadastrar, o item aparece na lista do cliente e pode ser consultado em **Meus planos** no Telegram.
+
+A migração cria apenas a tabela. O script `docs/planos-demonstracao.sql` é uma forma de inserir exemplos em um banco de teste com os IDs de empresa e cliente.
 
 ## Testes
 
@@ -51,4 +53,3 @@ $env:TELEGRAM_POLLING_ENABLED = 'false'
 
 - **Migração V24:** combinar o número com o grupo. Hoje a `main` tem duas migrações V19, e uma delas precisa ser renumerada. Se ela virar V24, esta precisa mudar de número.
 - **Vínculo empresa-cliente:** é garantido pela entidade (a empresa vem do cliente) e pela consulta. A chave composta `(cliente_id, empresa_id)` depende da migração de integridade do Hélio. Ela pode ser adicionada depois que a numeração for resolvida.
-- **Cadastro de planos:** não há tela para cadastrar planos. Os dados de demonstração entram pelo script.

@@ -11,8 +11,18 @@
   const clientesLista = document.querySelector('#lista-clientes');
   const clientesBusca = document.querySelector('#busca-clientes');
   const clientesAviso = document.querySelector('#aviso-clientes');
+  const planosPainel = document.querySelector('#planos-cliente');
+  const planosTitulo = document.querySelector('#titulo-planos-cliente');
+  const planosClienteNome = document.querySelector('#nome-cliente-planos');
+  const planosFechar = document.querySelector('#fechar-planos-cliente');
+  const planosForm = document.querySelector('#form-plano-cliente');
+  const planosCampos = planosForm.querySelector('fieldset');
+  const planosAviso = document.querySelector('#aviso-planos-cliente');
+  const planosLista = document.querySelector('#lista-planos-cliente');
+  const situacoesPlano = { ATIVO: 'Ativo', SUSPENSO: 'Suspenso', ENCERRADO: 'Encerrado' };
   let items = [], loaded = false;
   let clientes = [];
+  let selecaoPlanos = null;
 
   function element(tag, value, cls) {
     const node = document.createElement(tag);
@@ -150,21 +160,112 @@
       const nome = cliente.nome || `Cliente #${cliente.id}`;
       const card = element('article', '', 'lead-card');
       const contato = [cliente.telefone, cliente.email].filter(Boolean).join(' · ');
-      card.append(element('h3', nome), element('p', contato, 'lead-contact'), exclusoes.botao({
+      const verPlanos = element('button', 'Planos e serviços', 'button secondary');
+      verPlanos.type = 'button';
+      verPlanos.setAttribute('aria-label', `Planos e serviços de ${nome}`);
+      verPlanos.addEventListener('click', () => abrirPlanos(cliente, nome, verPlanos));
+      const acoes = element('div', '', 'acoes');
+      acoes.append(verPlanos, exclusoes.botao({
         url: `${exclusoes.base}/clientes/${cliente.id}`,
         rotulo: `Excluir cliente ${nome}`,
         confirmar: `Excluir definitivamente o cadastro de ${nome}?`,
         sucesso: async () => {
           clientes = clientes.filter(item => item.id !== cliente.id);
           desenharClientes();
+          if (selecaoPlanos?.cliente.id === cliente.id) fecharPlanos();
           clientesAviso.textContent = 'Cliente excluído.';
         },
         erro: mensagem => { clientesAviso.textContent = mensagem; }
       }));
+      card.append(element('h3', nome), element('p', contato, 'lead-contact'), acoes);
       clientesLista.append(card);
     }
     if (!filtrados.length) clientesLista.append(element('p', 'Nenhum cliente encontrado.', 'lead-empty'));
   }
+
+  async function apiPlanos(clienteId, opcoes = {}) {
+    const resposta = await fetch(`/api/admin/clientes/${clienteId}/planos`, { cache: 'no-store', ...opcoes });
+    const dados = await resposta.json().catch(() => null);
+    if (!resposta.ok) throw new Error(dados?.mensagem || `Não foi possível concluir a operação (erro ${resposta.status}).`);
+    return dados;
+  }
+
+  function dataPlano(data) {
+    return data.split('-').reverse().join('/');
+  }
+
+  async function carregarPlanos(selecao) {
+    planosLista.replaceChildren(element('li', 'Carregando planos e serviços…'));
+    try {
+      const itens = await apiPlanos(selecao.cliente.id);
+      if (selecao !== selecaoPlanos) return;
+      planosLista.replaceChildren();
+      for (const item of itens) {
+        const linha = element('li', '');
+        const tipo = item.tipo === 'PLANO' ? 'Plano' : 'Serviço';
+        const periodo = item.fim ? `${dataPlano(item.inicio)} a ${dataPlano(item.fim)}` : `Desde ${dataPlano(item.inicio)}`;
+        linha.append(element('strong', item.nome), element('p', `${tipo} · ${situacoesPlano[item.situacao]} · ${periodo}`));
+        if (item.detalhe) linha.append(element('p', item.detalhe));
+        planosLista.append(linha);
+      }
+      if (!itens.length) planosLista.append(element('li', 'Nenhum plano ou serviço cadastrado.'));
+    } catch (erro) {
+      if (selecao === selecaoPlanos) planosLista.replaceChildren(element('li', erro.message));
+    }
+  }
+
+  function abrirPlanos(cliente, nome, origem) {
+    const selecao = { cliente, origem };
+    selecaoPlanos = selecao;
+    planosForm.reset();
+    planosClienteNome.textContent = `${nome} · Dados de demonstração`;
+    planosCampos.disabled = !cliente.telefone;
+    planosAviso.textContent = cliente.telefone ? '' : 'O cliente precisa ter um telefone cadastrado para receber um plano.';
+    planosPainel.hidden = false;
+    planosTitulo.focus();
+    carregarPlanos(selecao);
+  }
+
+  function fecharPlanos() {
+    const origem = selecaoPlanos?.origem;
+    selecaoPlanos = null;
+    planosPainel.hidden = true;
+    (origem?.isConnected ? origem : clientesBusca).focus();
+  }
+
+  planosFechar.addEventListener('click', fecharPlanos);
+  planosForm.addEventListener('submit', async evento => {
+    evento.preventDefault();
+    const selecao = selecaoPlanos;
+    if (!selecao?.cliente.telefone || planosCampos.disabled) return;
+    const dados = Object.fromEntries(new FormData(planosForm));
+    if (dados.fim && dados.fim < dados.inicio) {
+      planosAviso.textContent = 'A data de fim deve ser igual ou posterior ao início.';
+      planosForm.elements.fim.focus();
+      return;
+    }
+    dados.fim ||= null;
+    planosCampos.disabled = true;
+    planosAviso.textContent = 'Salvando…';
+    try {
+      const token = await fetch('/csrf-token', { cache: 'no-store' });
+      if (!token.ok) throw new Error('Não foi possível preparar o cadastro. Atualize a página.');
+      const csrf = await token.json();
+      await apiPlanos(selecao.cliente.id, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+        body: JSON.stringify(dados)
+      });
+      if (selecao !== selecaoPlanos) return;
+      planosForm.reset();
+      planosAviso.textContent = 'Cadastro concluído. O cliente pode consultar em «Meus planos» no Telegram.';
+      await carregarPlanos(selecao);
+    } catch (erro) {
+      if (selecao === selecaoPlanos) planosAviso.textContent = erro.message;
+    } finally {
+      if (selecao === selecaoPlanos) planosCampos.disabled = false;
+    }
+  });
 
   async function carregarClientes() {
     if (!await exclusoes.acesso) return;
