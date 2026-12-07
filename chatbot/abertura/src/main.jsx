@@ -2,18 +2,27 @@ import React, { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import './style.css';
+import FoldText from './FoldText';
 import GradientASCII from './GradientASCII';
 import JornadaAtendimento from './JornadaAtendimento';
 import Magnet from './Magnet';
+import NexusCircularCarousel from './NexusCircularCarousel';
 import Orb from './Orb';
 
 const curvaEntrada = [.23, 1, .32, 1];
+const tituloAbertura = 'Uma conversa começa.\nO atendimento continua.';
 
 function Flow({ progress }) {
   const video = useRef(null);
-  const opacity = useTransform(progress, [0, .35, .9], [1, 1, 0]);
-  const deslocamento = useSpring(useTransform(progress, [0, .85], [0, -30]), { stiffness: 85, damping: 25 });
-  const luz = useTransform(progress, [0, .24, .7], [.15, .65, 0]);
+  const enquadramento = useSpring(progress, { stiffness: 110, damping: 26, mass: .55 });
+  const quadros = [0, .10, .50, .80];
+  const x = useTransform(enquadramento, quadros, ['0%', '0%', '-7%', '-11%']);
+  const y = useTransform(enquadramento, quadros, ['0%', '0%', '8%', '2%']);
+  const rotate = useTransform(enquadramento, quadros, [0, 0, 15, 19]);
+  const scale = useTransform(enquadramento, quadros, [1, 1, 1.38, 1.48]);
+  const opacity = useTransform(enquadramento, [.53, .74, .95], [1, .68, 0]);
+  const sombra = useTransform(enquadramento, [.14, .48], [1, .22]);
+  const luz = useTransform(enquadramento, [0, .34, .84], [.15, .50, 0]);
   const velocidadeInicial = 1.75;
 
   useEffect(() => {
@@ -42,11 +51,12 @@ function Flow({ progress }) {
       else el.pause();
     }
 
+    const limiteVisivel = .01;
     const observer = new IntersectionObserver(([entry]) => {
-      visivel = entry.isIntersecting;
+      visivel = entry.intersectionRatio >= limiteVisivel;
       atualizarReproducao();
-    });
-    observer.observe(el.closest('.hero'));
+    }, { threshold: limiteVisivel });
+    observer.observe(el.closest('.hero-art'));
     document.addEventListener('visibilitychange', atualizarReproducao);
 
     return () => {
@@ -60,7 +70,7 @@ function Flow({ progress }) {
   return (
     <div className="hero-art" aria-hidden="true">
       <motion.div className="flow-backdrop flow-main" style={{ opacity }}>
-        <motion.div className="flow-scene" style={{ y: deslocamento }}>
+        <motion.div className="flow-scene" style={{ x, y, rotate, scale }}>
           <video
             ref={video}
             src="/abertura/media/wxn-animacao-1-loop.mp4"
@@ -68,7 +78,8 @@ function Flow({ progress }) {
           />
         </motion.div>
         <motion.div className="flow-ambient" style={{ opacity: luz }} />
-        <div className="flow-shade" />
+        <motion.div className="flow-shade" style={{ opacity: sombra }} />
+        <div className="flow-edge" />
       </motion.div>
     </div>
   );
@@ -76,8 +87,8 @@ function Flow({ progress }) {
 
 function App() {
   const movimentoReduzido = useReducedMotion();
-  const hero = useRef(null);
-  const { scrollYProgress } = useScroll({ target: hero, offset: ['start start', 'end start'] });
+  const abertura = useRef(null);
+  const { scrollYProgress } = useScroll({ target: abertura, offset: ['start start', 'end start'] });
 
   return (
     <div className="page">
@@ -90,22 +101,38 @@ function App() {
         </nav>
       </header>
       <main>
-        <section ref={hero} className="chapter hero" aria-labelledby="hero-title">
+        <div className="opening-sequence" ref={abertura}>
           {!movimentoReduzido && <Flow progress={scrollYProgress} />}
-          <motion.div
-            className="hero-copy"
-            initial={movimentoReduzido ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: .55, ease: curvaEntrada }}
-          >
-            <p className="eyebrow">NEXUS <span> / </span> INTELIGÊNCIA NO ATENDIMENTO</p>
-            <h1 id="hero-title">Uma conversa começa.<br /><span>O atendimento continua.</span></h1>
-            <div className="hero-bottom">
-              <p>Inteligência artificial e pessoas conectadas para acompanhar cada conversa, do início à solução.</p>
-            </div>
-          </motion.div>
-          <a href="#jornada" className="scroll-note">Explore o atendimento <span aria-hidden="true">↓</span></a>
-        </section>
+          <div className="opening-chapters">
+            <section className="chapter hero" aria-labelledby="hero-title">
+              <motion.div
+                className="hero-copy"
+                initial={movimentoReduzido ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: .55, ease: curvaEntrada }}
+              >
+                <p className="eyebrow">NEXUS <span> / </span> INTELIGÊNCIA NO ATENDIMENTO</p>
+                <h1 id="hero-title">
+                  {movimentoReduzido ? (
+                    <>Uma conversa começa.<br /><span>O atendimento continua.</span></>
+                  ) : (
+                    <FoldText text={tituloAbertura} className="hero-title-fold" splitBy="line"
+                      trigger="mount" foldAngle={78} duration={.78} stagger={.15}
+                      creaseShading={.24} fontSize="inherit" fontWeight="inherit" />
+                  )}
+                </h1>
+                <div className="hero-bottom">
+                  <p>Inteligência artificial e pessoas conectadas para acompanhar cada conversa, do início à solução.</p>
+                </div>
+              </motion.div>
+              <a href={movimentoReduzido ? '#cartoes' : '#fitas'} className="scroll-note">
+                Explore o atendimento <span aria-hidden="true">↓</span>
+              </a>
+            </section>
+            {!movimentoReduzido && <div className="ribbon-chapter" id="fitas" aria-hidden="true" />}
+          </div>
+        </div>
+        <NexusCircularCarousel movimentoReduzido={movimentoReduzido} />
         <JornadaAtendimento />
         <section className="product" aria-labelledby="product-title">
           {!movimentoReduzido && (
