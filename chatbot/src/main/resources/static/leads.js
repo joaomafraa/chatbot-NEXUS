@@ -168,7 +168,7 @@
       acoes.append(verPlanos, exclusoes.botao({
         url: `${exclusoes.base}/clientes/${cliente.id}`,
         rotulo: `Excluir cliente ${nome}`,
-        confirmar: `Excluir definitivamente o cadastro de ${nome}?`,
+        confirmar: `Excluir definitivamente o cadastro de ${nome}? Os planos e serviços encerrados deste cliente também serão excluídos.`,
         sucesso: async () => {
           clientes = clientes.filter(item => item.id !== cliente.id);
           desenharClientes();

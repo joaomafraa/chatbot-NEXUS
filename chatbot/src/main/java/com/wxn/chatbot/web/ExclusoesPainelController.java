@@ -49,8 +49,12 @@ public class ExclusoesPainelController {
         bloquear("clientes", id, empresa);
         verificarSemVinculo("select id from conversas where cliente_id = ?", id,
                 "Exclua primeiro as conversas vinculadas a este cliente.");
-        verificarSemVinculo("select cliente_id from servicos_contratados where cliente_id = ?", id,
-                "Este cliente ainda tem serviços contratados vinculados.");
+        verificarSemVinculo("select id from servicos_contratados where cliente_id = ? and situacao <> 'ENCERRADO'", id,
+                "Este cliente ainda tem planos ou serviços ativos ou suspensos.");
+        banco.update("""
+                delete from servicos_contratados
+                where cliente_id = ? and empresa_id = ? and situacao = 'ENCERRADO'
+                """, id, empresa);
         banco.update("delete from desafios_cliente where cliente_id = ?", id);
         banco.update("delete from emails_confiaveis_cliente where cliente_id = ?", id);
         banco.update("delete from clientes where id = ? and empresa_id = ?", id, empresa);

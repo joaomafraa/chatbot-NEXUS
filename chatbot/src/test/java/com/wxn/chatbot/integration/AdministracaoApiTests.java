@@ -237,6 +237,37 @@ class AdministracaoApiTests {
 
     @Test
     @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")
+    void excluiClienteApenasQuandoTodosOsPlanosEServicosEstaoEncerrados() throws Exception {
+        banco.update("""
+                insert into clientes (id, nome, empresa_id, identidade_confirmada)
+                values (701, 'Cliente A', 31, false), (702, 'Cliente B', 32, false)
+                """);
+        banco.update("""
+                insert into servicos_contratados (empresa_id, cliente_id, tipo, nome, situacao, inicio)
+                values (31, 701, 'PLANO', 'Plano A', 'ATIVO', DATE '2025-01-01'),
+                       (31, 701, 'SERVICO', 'Serviço A', 'ENCERRADO', DATE '2025-01-01'),
+                       (32, 702, 'PLANO', 'Plano B', 'ENCERRADO', DATE '2025-01-01')
+                """);
+        String rota = "/api/admin/exclusoes/clientes/{id}";
+        mvc.perform(delete(rota, 701).with(csrf())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensagem").value("Este cliente ainda tem planos ou serviços ativos ou suspensos."));
+        banco.update("update servicos_contratados set situacao = 'SUSPENSO' where cliente_id = 701 and tipo = 'PLANO'");
+        mvc.perform(delete(rota, 701).with(csrf())).andExpect(status().isConflict());
+        assertEquals(2, banco.queryForObject(
+                "select count(*) from servicos_contratados where cliente_id = 701", Integer.class));
+
+        banco.update("update servicos_contratados set situacao = 'ENCERRADO' where cliente_id = 701 and tipo = 'PLANO'");
+        mvc.perform(delete(rota, 702).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete(rota, 701).with(csrf())).andExpect(status().isNoContent());
+        assertEquals(0, banco.queryForObject("select count(*) from clientes where id = 701", Integer.class));
+        assertEquals(0, banco.queryForObject(
+                "select count(*) from servicos_contratados where cliente_id = 701", Integer.class));
+        assertEquals(1, banco.queryForObject(
+                "select count(*) from servicos_contratados where cliente_id = 702", Integer.class));
+    }
+
+    @Test
+    @WithMockUser(username = ADMIN_A, roles = "ADMINISTRADOR")
     void exclusaoRespeitaVinculosEEmpresa() throws Exception {
         banco.update("""
                 insert into clientes (id, nome, empresa_id, identidade_confirmada)
