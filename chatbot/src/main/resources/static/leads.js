@@ -184,10 +184,44 @@
   }
 
   async function apiPlanos(clienteId, opcoes = {}) {
-    const resposta = await fetch(`/api/admin/clientes/${clienteId}/planos`, { cache: 'no-store', ...opcoes });
+    const { caminho = '', ...configuracao } = opcoes;
+    const resposta = await fetch(`/api/admin/clientes/${clienteId}/planos${caminho}`, { cache: 'no-store', ...configuracao });
     const dados = await resposta.json().catch(() => null);
     if (!resposta.ok) throw new Error(dados?.mensagem || `Não foi possível concluir a operação (erro ${resposta.status}).`);
     return dados;
+  }
+
+  async function tokenPlanos() {
+    const resposta = await fetch('/csrf-token', { cache: 'no-store' });
+    if (!resposta.ok) throw new Error('Não foi possível preparar a alteração. Atualize a página.');
+    const csrf = await resposta.json();
+    return { [csrf.headerName]: csrf.token };
+  }
+
+  async function encerrarPlano(selecao, plano, botao) {
+    const confirmou = await window.confirmacaoPainel({
+      titulo: 'Encerrar plano',
+      mensagem: `Encerrar o plano «${plano.nome}» de ${selecao.cliente.nome}? Ele continuará no cadastro como encerrado.`,
+      rotulo: 'Encerrar plano',
+      perigo: true
+    });
+    if (!confirmou || selecao !== selecaoPlanos || !botao.isConnected) return;
+    botao.disabled = true;
+    planosAviso.textContent = 'Encerrando plano…';
+    try {
+      await apiPlanos(selecao.cliente.id, {
+        caminho: `/${plano.id}/encerrar`,
+        method: 'PATCH',
+        headers: await tokenPlanos()
+      });
+      if (selecao !== selecaoPlanos) return;
+      planosAviso.textContent = `Plano «${plano.nome}» encerrado.`;
+      await carregarPlanos(selecao);
+    } catch (erro) {
+      if (selecao === selecaoPlanos) planosAviso.textContent = erro.message;
+    } finally {
+      botao.disabled = false;
+    }
   }
 
   function dataPlano(data) {
@@ -195,10 +229,11 @@
   }
 
   async function carregarPlanos(selecao) {
+    const carregamento = ++selecao.carregamento;
     planosLista.replaceChildren(element('li', 'Carregando planos e serviços…'));
     try {
       const itens = await apiPlanos(selecao.cliente.id);
-      if (selecao !== selecaoPlanos) return;
+      if (selecao !== selecaoPlanos || carregamento !== selecao.carregamento) return;
       planosLista.replaceChildren();
       for (const item of itens) {
         const linha = element('li', '');
@@ -206,16 +241,25 @@
         const periodo = item.fim ? `${dataPlano(item.inicio)} a ${dataPlano(item.fim)}` : `Desde ${dataPlano(item.inicio)}`;
         linha.append(element('strong', item.nome), element('p', `${tipo} · ${situacoesPlano[item.situacao]} · ${periodo}`));
         if (item.detalhe) linha.append(element('p', item.detalhe));
+        if (item.tipo === 'PLANO' && item.situacao === 'ATIVO' && item.id != null) {
+          const botao = element('button', 'Encerrar plano', 'button secondary encerrar-plano');
+          botao.type = 'button';
+          botao.setAttribute('aria-label', `Encerrar plano ${item.nome}`);
+          botao.addEventListener('click', () => encerrarPlano(selecao, item, botao));
+          linha.append(botao);
+        }
         planosLista.append(linha);
       }
       if (!itens.length) planosLista.append(element('li', 'Nenhum plano ou serviço cadastrado.'));
     } catch (erro) {
-      if (selecao === selecaoPlanos) planosLista.replaceChildren(element('li', erro.message));
+      if (selecao === selecaoPlanos && carregamento === selecao.carregamento) {
+        planosLista.replaceChildren(element('li', erro.message));
+      }
     }
   }
 
   function abrirPlanos(cliente, nome, origem) {
-    const selecao = { cliente, origem };
+    const selecao = { cliente, origem, carregamento: 0 };
     selecaoPlanos = selecao;
     planosForm.reset();
     planosClienteNome.textContent = `${nome} · Dados de demonstração`;
@@ -248,12 +292,9 @@
     planosCampos.disabled = true;
     planosAviso.textContent = 'Salvando…';
     try {
-      const token = await fetch('/csrf-token', { cache: 'no-store' });
-      if (!token.ok) throw new Error('Não foi possível preparar o cadastro. Atualize a página.');
-      const csrf = await token.json();
       await apiPlanos(selecao.cliente.id, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token },
+        headers: { 'Content-Type': 'application/json', ...await tokenPlanos() },
         body: JSON.stringify(dados)
       });
       if (selecao !== selecaoPlanos) return;

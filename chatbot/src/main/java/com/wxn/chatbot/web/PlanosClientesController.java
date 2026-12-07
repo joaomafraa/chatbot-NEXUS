@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,6 +42,11 @@ public class PlanosClientesController {
     @ResponseStatus(HttpStatus.CREATED)
     public Item cadastrar(@PathVariable long clienteId, @RequestBody Cadastro dados) {
         return cadastro.cadastrar(empresaAdministrada(), clienteId, dados);
+    }
+
+    @PatchMapping("/{planoId}/encerrar")
+    public Item encerrar(@PathVariable long clienteId, @PathVariable long planoId) {
+        return cadastro.encerrarPlano(empresaAdministrada(), clienteId, planoId);
     }
 
     private long empresaAdministrada() {

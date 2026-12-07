@@ -68,7 +68,7 @@ class ConsultaServicosContratadosServiceTests {
     @Test
     void resultadoSoTemItensQuandoEncontrou() {
         var item = new ConsultaServicosContratadosService.Item(ServicoContratado.Tipo.PLANO, "Plano", null,
-                ServicoContratado.Situacao.ATIVO, LocalDate.of(2026, 1, 1), null);
+                ServicoContratado.Situacao.ATIVO, LocalDate.of(2026, 1, 1), null, 1L);
         assertThrows(IllegalArgumentException.class, () -> new ConsultaServicosContratadosService.Resultado(Situacao.ENCONTRADO, List.of()));
         assertThrows(IllegalArgumentException.class, () -> new ConsultaServicosContratadosService.Resultado(Situacao.INDISPONIVEL, List.of(item)));
     }

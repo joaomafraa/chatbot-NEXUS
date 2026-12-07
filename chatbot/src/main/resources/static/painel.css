@@ -250,6 +250,7 @@ button:not(:disabled):is(:active,[aria-pressed="true"],[aria-selected="true"],.a
 .planos-lista { display:grid; gap:8px; padding:0; margin:8px 0 0; list-style:none; }
 .planos-lista li { padding:10px 12px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
 .planos-lista li p { margin-top:4px; color:var(--muted); }
+.planos-lista .encerrar-plano { margin-top:8px; }
 @media (max-width:700px) { .lead-form { grid-template-columns:1fr; } .lead-form .lead-necessidade { grid-column:auto; } }
 .leads-toolbar .search-field { flex:1; margin:0; }
 .leads-list { display:grid; gap:12px; margin-top:20px; }

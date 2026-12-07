@@ -23,10 +23,10 @@ public class ConsultaServicosContratadosService {
     public enum Situacao { ENCONTRADO, SEM_DADOS, VALIDACAO_NECESSARIA, INDISPONIVEL }
 
     public record Item(ServicoContratado.Tipo tipo, String nome, String detalhe, ServicoContratado.Situacao situacao,
-            LocalDate inicio, LocalDate fim) {
+            LocalDate inicio, LocalDate fim, Long id) {
         public static Item de(ServicoContratado servico) {
             return new Item(servico.getTipo(), servico.getNome(), servico.getDetalhe(), servico.getSituacao(),
-                    servico.getInicio(), servico.getFim());
+                    servico.getInicio(), servico.getFim(), servico.getId());
         }
     }
 

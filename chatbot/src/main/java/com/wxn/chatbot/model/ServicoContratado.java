@@ -56,6 +56,18 @@ public class ServicoContratado {
         return limpo;
     }
 
+    public void encerrarPlano(LocalDate data) {
+        if (tipo != Tipo.PLANO) throw new IllegalStateException("O registro selecionado não é um plano.");
+        if (situacao == Situacao.ENCERRADO) return;
+        if (situacao != Situacao.ATIVO) throw new IllegalStateException("Somente planos ativos podem ser encerrados.");
+
+        LocalDate encerramento = data.isBefore(inicio) ? inicio : data;
+        if (fim == null || fim.isAfter(encerramento)) {
+            fim = encerramento;
+        }
+        situacao = Situacao.ENCERRADO;
+    }
+
     public Long getId() { return id; }
     public Empresa getEmpresa() { return empresa; }
     public Cliente getCliente() { return cliente; }

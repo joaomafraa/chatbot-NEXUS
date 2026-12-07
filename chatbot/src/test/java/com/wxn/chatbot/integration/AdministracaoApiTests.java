@@ -18,6 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -97,6 +100,8 @@ class AdministracaoApiTests {
         mvc.perform(get("/api/admin/responsaveis-notificacao")).andExpect(status().isForbidden());
         mvc.perform(get("/api/admin/clientes/701/planos")).andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/clientes/701/planos").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(patch("/api/admin/clientes/701/planos/1/encerrar").with(csrf()))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/api/admin/atendentes").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nome\":\"Novo\",\"email\":\"novo@empresa-a.example\",\"perfil\":\"ATENDENTE\"}"))
@@ -182,7 +187,7 @@ class AdministracaoApiTests {
                 values (31, 123, 701, 705, 'CONCLUIDO')
                 """);
         String corpo = """
-                {"tipo":"PLANO","nome":"Plano Empresarial","situacao":"ATIVO","inicio":"2026-12-06"}
+                {"tipo":"PLANO","nome":"Plano Empresarial","situacao":"ATIVO","inicio":"2025-01-01"}
                 """;
         mvc.perform(post("/api/admin/clientes/702/planos").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content(corpo))
@@ -201,9 +206,33 @@ class AdministracaoApiTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.nome").value("Plano Empresarial"));
         mvc.perform(get("/api/admin/clientes/701/planos"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").isNumber());
         assertTrue(planosTelegram.responder(31, 705, 123).contains("Plano Empresarial"));
         assertTrue(planosTelegram.responder(31, 705, 124).contains("Compartilhar meu telefone"));
+
+        Long planoId = banco.queryForObject(
+                "select id from servicos_contratados where cliente_id = 701", Long.class);
+        mvc.perform(patch("/api/admin/clientes/702/planos/{planoId}/encerrar", planoId).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(patch("/api/admin/clientes/703/planos/{planoId}/encerrar", planoId).with(csrf()))
+                .andExpect(status().isNotFound());
+
+        String rota = "/api/admin/clientes/701/planos/{planoId}/encerrar";
+        mvc.perform(patch(rota, planoId)).andExpect(status().isForbidden());
+        String hoje = LocalDate.now(ZoneId.of("America/Sao_Paulo")).toString();
+        mvc.perform(patch(rota, planoId).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.situacao").value("ENCERRADO"))
+                .andExpect(jsonPath("$.fim").value(hoje));
+        mvc.perform(patch(rota, planoId).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fim").value(hoje));
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/admin/clientes/701/planos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].situacao").value("ENCERRADO"));
+        assertTrue(planosTelegram.responder(31, 705, 123).contains("Plano Empresarial (plano) — encerrado"));
     }
 
     @Test

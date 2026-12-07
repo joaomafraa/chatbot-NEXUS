@@ -1,6 +1,7 @@
 package com.wxn.chatbot.service;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -16,6 +17,7 @@ import com.wxn.chatbot.service.ConsultaServicosContratadosService.Item;
 
 @Service
 public class CadastroServicosContratadosService {
+    private static final ZoneId FUSO_ENCERRAMENTO = ZoneId.of("America/Sao_Paulo");
     private final ClienteRepository clientes;
     private final ServicoContratadoRepository servicos;
 
@@ -45,6 +47,14 @@ public class CadastroServicosContratadosService {
         var servico = new ServicoContratado(cliente, dados.tipo(), dados.nome(), dados.detalhe(),
                 dados.situacao(), dados.inicio(), dados.fim());
         return Item.de(servicos.save(servico));
+    }
+
+    @Transactional
+    public Item encerrarPlano(long empresaId, long clienteId, long planoId) {
+        var plano = servicos.findByIdAndEmpresaIdAndClienteId(planoId, empresaId, clienteId)
+                .orElseThrow(() -> new NoSuchElementException("Plano não encontrado para este cliente."));
+        plano.encerrarPlano(LocalDate.now(FUSO_ENCERRAMENTO));
+        return Item.de(plano);
     }
 
     private static NoSuchElementException clienteAusente() {
