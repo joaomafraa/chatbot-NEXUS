@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import './style.css';
@@ -11,8 +11,10 @@ import Orb from './Orb';
 
 const curvaEntrada = [.23, 1, .32, 1];
 const tituloAbertura = 'Uma conversa começa.\nO atendimento continua.';
+const esperaPelasFitas = 3000;
+const destaqueDasFitas = 360;
 
-function Flow({ progress }) {
+function Flow({ progress, onFirstFrame, onUnavailable }) {
   const video = useRef(null);
   const enquadramento = useSpring(progress, { stiffness: 110, damping: 26, mass: .55 });
   const quadros = [0, .10, .50, .80];
@@ -28,6 +30,7 @@ function Flow({ progress }) {
   useEffect(() => {
     const el = video.current;
     let frame;
+    let quadroVideo;
     let inicio;
 
     function desacelerar(tempo) {
@@ -39,6 +42,11 @@ function Flow({ progress }) {
 
     function acelerarEntrada() {
       frame = requestAnimationFrame(desacelerar);
+      if (typeof el.requestVideoFrameCallback === 'function') {
+        quadroVideo = el.requestVideoFrameCallback(() => onFirstFrame());
+      } else {
+        onFirstFrame();
+      }
     }
 
     el.playbackRate = velocidadeInicial;
@@ -63,9 +71,10 @@ function Flow({ progress }) {
       document.removeEventListener('visibilitychange', atualizarReproducao);
       observer.disconnect();
       cancelAnimationFrame(frame);
+      if (quadroVideo !== undefined) el.cancelVideoFrameCallback(quadroVideo);
       el.removeEventListener('playing', acelerarEntrada);
     };
-  }, []);
+  }, [onFirstFrame]);
 
   return (
     <div className="hero-art" aria-hidden="true">
@@ -75,6 +84,7 @@ function Flow({ progress }) {
             ref={video}
             src="/abertura/media/wxn-animacao-1-loop.mp4"
             autoPlay muted loop playsInline preload="auto"
+            onError={onUnavailable}
           />
         </motion.div>
         <motion.div className="flow-ambient" style={{ opacity: luz }} />
@@ -88,7 +98,21 @@ function Flow({ progress }) {
 function App() {
   const movimentoReduzido = useReducedMotion();
   const abertura = useRef(null);
+  const [entrada, setEntrada] = useState('carregando');
+  const mostrarTexto = movimentoReduzido || entrada === 'texto';
+  const mostrarCarregamento = !movimentoReduzido && entrada === 'carregando';
   const { scrollYProgress } = useScroll({ target: abertura, offset: ['start start', 'end start'] });
+  const destacarFitas = useCallback(() => {
+    setEntrada(etapa => etapa === 'carregando' ? 'fitas' : etapa);
+  }, []);
+  const liberarTexto = useCallback(() => setEntrada('texto'), []);
+
+  useEffect(() => {
+    if (movimentoReduzido || entrada === 'texto') return;
+    const espera = entrada === 'fitas' ? destaqueDasFitas : esperaPelasFitas;
+    const timer = window.setTimeout(liberarTexto, espera);
+    return () => window.clearTimeout(timer);
+  }, [entrada, liberarTexto, movimentoReduzido]);
 
   return (
     <div className="page">
@@ -102,32 +126,41 @@ function App() {
       </header>
       <main>
         <div className="opening-sequence" ref={abertura}>
-          {!movimentoReduzido && <Flow progress={scrollYProgress} />}
+          {!movimentoReduzido && (
+            <Flow progress={scrollYProgress} onFirstFrame={destacarFitas} onUnavailable={liberarTexto} />
+          )}
           <div className="opening-chapters">
             <section className="chapter hero" aria-labelledby="hero-title">
+              {mostrarCarregamento && (
+                <div className="hero-loader" role="status" aria-label="Carregando animação de abertura">
+                  <span aria-hidden="true" /><span aria-hidden="true" /><span aria-hidden="true" />
+                </div>
+              )}
               <motion.div
                 className="hero-copy"
-                initial={movimentoReduzido ? false : { opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={false}
+                animate={mostrarTexto ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
                 transition={{ duration: .55, ease: curvaEntrada }}
               >
                 <p className="eyebrow">NEXUS <span> / </span> INTELIGÊNCIA NO ATENDIMENTO</p>
                 <h1 id="hero-title">
-                  {movimentoReduzido ? (
-                    <>Uma conversa começa.<br /><span>O atendimento continua.</span></>
-                  ) : (
+                  {mostrarTexto && !movimentoReduzido ? (
                     <FoldText text={tituloAbertura} className="hero-title-fold" splitBy="line"
                       trigger="mount" foldAngle={78} duration={.78} stagger={.15}
                       creaseShading={.24} fontSize="inherit" fontWeight="inherit" />
+                  ) : (
+                    <>Uma conversa começa.<br /><span>O atendimento continua.</span></>
                   )}
                 </h1>
                 <div className="hero-bottom">
                   <p>Inteligência artificial e pessoas conectadas para acompanhar cada conversa, do início à solução.</p>
                 </div>
               </motion.div>
-              <a href={movimentoReduzido ? '#cartoes' : '#fitas'} className="scroll-note">
-                Explore o atendimento <span aria-hidden="true">↓</span>
-              </a>
+              {mostrarTexto && (
+                <a href={movimentoReduzido ? '#cartoes' : '#fitas'} className="scroll-note">
+                  Explore o atendimento <span aria-hidden="true">↓</span>
+                </a>
+              )}
             </section>
             {!movimentoReduzido && <div className="ribbon-chapter" id="fitas" aria-hidden="true" />}
           </div>

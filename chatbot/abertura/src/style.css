@@ -56,6 +56,28 @@ h1 span,h2 span{background:linear-gradient(120deg,#fafafa,#9b9da2 55%,#e6e8eb);b
   overflow: hidden;
   pointer-events: none;
 }
+.hero-loader {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 7px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.hero-loader span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f0f0f0;
+  animation: hero-loader-pulse .8s ease-in-out infinite alternate;
+}
+.hero-loader span:nth-child(2) { animation-delay: .12s; }
+.hero-loader span:nth-child(3) { animation-delay: .24s; }
+@keyframes hero-loader-pulse {
+  from { opacity: .28; transform: translateY(1px); }
+  to { opacity: 1; transform: translateY(-3px); }
+}
 .ribbon-chapter { height: 100svh; }
 .ribbon-gallery {
   position: relative;
