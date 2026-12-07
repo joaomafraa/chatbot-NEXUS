@@ -5,7 +5,6 @@ import com.wxn.chatbot.model.Atendente;
 
 import jakarta.persistence.EntityManager;
 
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -61,10 +60,6 @@ public class AtendenteUserDetailsService
                     "Credenciais invalidas.");
         }
 
-        return User.withUsername(atendente.getEmail())
-                .password(credencial.getSenhaHash())
-                .roles(atendente.getPerfil().name())
-                .disabled(!atendente.isAtivo())
-                .build();
+        return new UsuarioAtendente(atendente, credencial);
     }
 }

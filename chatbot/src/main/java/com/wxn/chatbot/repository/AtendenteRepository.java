@@ -27,6 +27,13 @@ public interface AtendenteRepository extends JpaRepository<Atendente, Long> {
 
     boolean existsByEmpresaIdAndEmail(Long empresaId, String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Atendente> findByEmpresaIdAndEmail(Long empresaId, String email);
+
+    @Modifying
+    @Query("delete from CredencialAtendente c where c.atendenteId = :id")
+    void removerCredencial(@Param("id") Long id);
+
     @Query("select (count(c) > 0) from Conversa c where c.responsavel.id = :id and c.status = com.wxn.chatbot.model.Conversa.Status.EM_ATENDIMENTO_HUMANO")
     boolean possuiConversasEmAtendimento(@Param("id") Long id);
 

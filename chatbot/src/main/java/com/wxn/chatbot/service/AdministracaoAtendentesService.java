@@ -36,8 +36,15 @@ public class AdministracaoAtendentesService {
         // Valida nome, e-mail e perfil antes de consumir um ID da sequência.
         Atendente provisorio = new Atendente(Long.MAX_VALUE, comando.nome(), comando.email(),
                 administrador.getEmpresa(), comando.perfil());
-        if (atendentes.existsByEmpresaIdAndEmail(empresaId, provisorio.getEmail())) {
-            throw new AtendenteDuplicadoException(MENSAGEM_DUPLICADO);
+        var existente = atendentes.findByEmpresaIdAndEmail(empresaId, provisorio.getEmail());
+        if (existente.isPresent()) {
+            Atendente atendente = existente.get();
+            if (!atendente.isRemovido()) {
+                throw new AtendenteDuplicadoException(MENSAGEM_DUPLICADO);
+            }
+            atendentes.removerCredencial(atendente.getId());
+            atendente.retornarAEquipe(provisorio.getNome(), provisorio.getPerfil(), administrador);
+            return AtendenteResumo.de(atendente);
         }
 
         Atendente novo = new Atendente(atendentes.proximoId(), provisorio.getNome(), provisorio.getEmail(),

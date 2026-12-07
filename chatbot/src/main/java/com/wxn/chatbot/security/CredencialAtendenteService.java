@@ -4,6 +4,7 @@ package com.wxn.chatbot.security;
 import com.wxn.chatbot.model.Atendente;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,7 +40,7 @@ public class CredencialAtendenteService {
         }
 
         Atendente atendente =
-                entityManager.find(Atendente.class, atendenteId);
+                entityManager.find(Atendente.class, atendenteId, LockModeType.PESSIMISTIC_WRITE);
 
         if (atendente == null) {
             throw new IllegalArgumentException(
@@ -47,6 +48,9 @@ public class CredencialAtendenteService {
         }
 
         contextoAcesso.exigirMesmaEmpresa(atendente.getEmpresa());
+        if (atendente.isRemovido()) {
+            throw new IllegalStateException("Cadastre novamente o atendente antes de definir a senha.");
+        }
 
         String hash = passwordEncoder.encode(novaSenha);
 

@@ -68,6 +68,11 @@ public class ContextoAcesso {
                     "Atendente inativo.");
         }
 
+        if (auth.getPrincipal() instanceof UsuarioAtendente usuario
+                && !usuario.correspondeA(atendente.getId(), entityManager.find(CredencialAtendente.class, atendente.getId()))) {
+            throw new AccessDeniedException("A sessão expirou. Entre novamente.");
+        }
+
         return atendente;
     }
 

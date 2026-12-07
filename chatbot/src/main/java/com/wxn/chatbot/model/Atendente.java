@@ -125,6 +125,15 @@ public class Atendente {
  
     public boolean isRemovido() { return removido; }
 
+    public void retornarAEquipe(String nome, PerfilAcesso perfil, Atendente solicitante) {
+        verificarAdministradorDaMesmaEmpresa(solicitante);
+        if (!removido) throw new IllegalStateException("O atendente ainda faz parte da equipe.");
+        this.nome = validarNome(nome);
+        this.perfil = Objects.requireNonNull(perfil, "O perfil de acesso é obrigatório.");
+        removido = false;
+        ativo = true;
+    }
+
     public void removerDaEquipe(Atendente solicitante) {
         verificarAdministradorDaMesmaEmpresa(solicitante);
         verificarNaoEhOProprioAtendente(solicitante, "Um administrador não pode remover a si mesmo.");

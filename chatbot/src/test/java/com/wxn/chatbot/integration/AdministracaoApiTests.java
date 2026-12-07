@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -27,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -383,6 +385,40 @@ class AdministracaoApiTests {
                 .andExpect(jsonPath("$.perfil").value("COORDENADOR"))
                 .andExpect(jsonPath("$.empresaId").value(31))
                 .andExpect(jsonPath("$.ativo").value(true));
+    }
+
+    @Test
+    void recadastraEmailRemovidoComMesmoIdESenhaNova() throws Exception {
+        var admin = user(ADMIN_A).roles("ADMINISTRADOR");
+        String senhaUrl = "/api/admin/atendentes/302/senha";
+        mvc.perform(put(senhaUrl).with(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senha\":\"SenhaAntiga123\"}")).andExpect(status().isNoContent());
+        var login = mvc.perform(post("/login").with(csrf()).param("username", ATENDENTE_A)
+                .param("password", "SenhaAntiga123")).andExpect(status().is3xxRedirection())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/painel"))
+                .andReturn();
+        var sessaoAntiga = (MockHttpSession) login.getRequest().getSession(false);
+        assertNotNull(sessaoAntiga);
+        mvc.perform(get("/api/historico/fila").session(sessaoAntiga)).andExpect(status().isOk());
+
+        mvc.perform(delete("/api/admin/atendentes/302").with(admin).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/admin/atendentes").with(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nome\":\"Bruno de volta\",\"email\":\" " + ATENDENTE_A.toUpperCase(java.util.Locale.ROOT)
+                        + " \",\"perfil\":\"COORDENADOR\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(302))
+                .andExpect(jsonPath("$.nome").value("Bruno de volta"))
+                .andExpect(jsonPath("$.perfil").value("COORDENADOR"))
+                .andExpect(jsonPath("$.ativo").value(true));
+        entityManager.flush();
+        entityManager.clear();
+        assertNull(entityManager.find(CredencialAtendente.class, 302L));
+        mvc.perform(put(senhaUrl).with(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"senha\":\"SenhaNova456\"}")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/historico/fila").session(sessaoAntiga)).andExpect(status().isForbidden());
+        mvc.perform(post("/login").with(csrf()).param("username", ATENDENTE_A)
+                .param("password", "SenhaNova456"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl("/painel"));
     }
 
     @Test
