@@ -51,5 +51,23 @@ class DocumentosConhecimentoApiTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}")).andExpect(status().isOk()).andExpect(jsonPath("$.ativo").value(false));
         em.flush();
         org.junit.jupiter.api.Assertions.assertFalse(disponibilidade.estaDisponivel(7111L, id, "2"));
+
+        var adminA = user("admina@documentos.test").roles("ADMINISTRADOR");
+        var adminB = user("adminb@documentos.test").roles("ADMINISTRADOR");
+        var atendente = user("pessoa@documentos.test").roles("ATENDENTE");
+        String rota = "/api/admin/documentos/{id}";
+        mvc.perform(delete(rota, id).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(rota, id).with(atendente).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(delete(rota, id).with(adminA)).andExpect(status().isForbidden());
+        mvc.perform(delete(rota, id).with(adminB).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(patch(rota + "/estado", id).with(adminA).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ativo\":true}")).andExpect(status().isOk());
+        em.flush();
+        org.junit.jupiter.api.Assertions.assertTrue(disponibilidade.estaDisponivel(7111L, id, "2"));
+        mvc.perform(delete(rota, id).with(adminA).with(csrf())).andExpect(status().isNoContent());
+        em.clear();
+        org.junit.jupiter.api.Assertions.assertFalse(disponibilidade.estaDisponivel(7111L, id, "2"));
+        mvc.perform(get("/api/admin/documentos").with(adminA)).andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(delete(rota, id).with(adminA).with(csrf())).andExpect(status().isNotFound());
     }
 }

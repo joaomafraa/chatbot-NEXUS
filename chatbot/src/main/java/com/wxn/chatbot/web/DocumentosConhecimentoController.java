@@ -24,6 +24,11 @@ public class DocumentosConhecimentoController {
         if (dados.ativo() == null) throw new IllegalArgumentException("Informe o estado do documento.");
         return servico.ativar(id, dados.ativo());
     }
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id) {
+        servico.excluir(id);
+    }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> invalido(IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("mensagem", e.getMessage())); }
     @ExceptionHandler(NoSuchElementException.class)

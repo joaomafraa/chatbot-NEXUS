@@ -38,8 +38,19 @@
         editar.addEventListener('click', () => { editando = d.id; titulo.value = d.titulo; conteudo.value = d.conteudo; arquivo.value = ''; arquivoInfo.textContent = 'Editando documento cadastrado'; salvar.textContent = 'Salvar alterações'; atualizarContagem(); titulo.focus(); });
         const ativar = document.createElement('button'); ativar.type = 'button'; ativar.className = 'button secondary'; ativar.textContent = d.ativo ? 'Desativar' : 'Ativar';
         ativar.addEventListener('click', async () => { try { await api(`/api/admin/documentos/${d.id}/estado`, 'PATCH', { ativo: !d.ativo }); informar('Estado atualizado.'); await carregar(); } catch (e) { informar(e.message); } });
+        const excluir = window.exclusoesPainel.botao({
+          url: `/api/admin/documentos/${d.id}`,
+          rotulo: `Excluir documento ${d.titulo}`,
+          confirmar: `Excluir definitivamente «${d.titulo}» da base de conhecimento? As fontes das respostas anteriores continuarão no histórico.`,
+          sucesso: async () => {
+            if (editando === d.id) limpar();
+            informar('Documento excluído.');
+            await carregar();
+          },
+          erro: informar
+        });
         const detalhes = document.createElement('div'); detalhes.className = 'document-item-details'; detalhes.append(nome, estado);
-        const acoes = document.createElement('div'); acoes.className = 'document-item-actions'; acoes.append(editar, ativar);
+        const acoes = document.createElement('div'); acoes.className = 'document-item-actions'; acoes.append(editar, ativar, excluir);
         linha.append(detalhes, acoes); lista.append(linha);
       }
     } catch (e) { informar(e.message); }

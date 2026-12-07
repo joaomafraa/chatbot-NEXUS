@@ -4,6 +4,7 @@ import com.wxn.chatbot.model.DocumentoConhecimento;
 import com.wxn.chatbot.security.ContextoAcesso;
 import com.wxn.chatbot.repository.DocumentoConhecimentoRepository;
 import java.util.List;
+import java.util.NoSuchElementException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,9 +36,16 @@ public class DocumentosConhecimentoService {
     public Documento ativar(Long id, boolean ativo) {
         DocumentoConhecimento d = obter(id); d.definirAtivo(ativo); return Documento.de(d);
     }
+    @Transactional
+    public void excluir(Long id) {
+        acesso.exigirAdministrador();
+        if (documentos.excluirDaEmpresa(id, acesso.empresaIdAtual()) == 0) {
+            throw new NoSuchElementException("Documento não encontrado.");
+        }
+    }
     private DocumentoConhecimento obter(Long id) {
         acesso.exigirAdministrador();
-        return documentos.findByIdAndEmpresaId(id, acesso.empresaIdAtual()).orElseThrow(() -> new java.util.NoSuchElementException("Documento não encontrado."));
+        return documentos.findByIdAndEmpresaId(id, acesso.empresaIdAtual()).orElseThrow(() -> new NoSuchElementException("Documento não encontrado."));
     }
     /** Somente para uso interno após validação da empresa no canal. */
     @Transactional(readOnly = true)
